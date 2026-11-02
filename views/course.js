@@ -109,7 +109,23 @@ async function render() {
   page = dv.page(page.file.path) ?? page; // fresh index data after our own writes
   const exam = str(page.exam), ts = str(page["term-start"]), te = str(page["term-end"]);
   const head = h("div", { class: "crs-head" }, root);
-  h("span", {}, head, `Term ${dmy(ts)} to ${dmy(te)}`);
+  // the term: picked from the study year (term-start and term-end then follow it), or dates typed by hand
+  const ex3c = app.plugins.plugins["ex3c-agenda"], years = ex3c?.studyYears?.() ?? [];
+  if (years.length) {
+    const cur = ex3c.studyTermOf(page, years);
+    const sel = h("select", { "aria-label": "Term of this course" }, head);
+    h("option", { value: "" }, sel, page.term && !cur ? `${page.term} (not in a study year)` : "No term: dates by hand");
+    for (const y of years) for (const t of y.terms) {
+      const o = h("option", { value: `${y.path}|${t.name}` }, sel, `${t.name}, ${y.label}`);
+      if (cur && cur.year.path === y.path && cur.name === t.name) o.selected = true;
+    }
+    sel.addEventListener("change", async () => {
+      const [yp, name] = sel.value.split("|"), t = years.find(y => y.path === yp)?.terms.find(t => t.name === name);
+      const f = app.vault.getAbstractFileByPath(page.file.path);
+      await app.fileManager.processFrontMatter(f, fm => { if (t) { fm.term = t.name; fm["term-start"] = t.start; fm["term-end"] = t.end; } else delete fm.term; });
+    });
+    h("span", { class: "crs-sub" }, head, `${dmy(ts)} to ${dmy(te)}`);
+  } else h("span", {}, head, `Term ${dmy(ts)} to ${dmy(te)}`);
   if (exam) { const d = days(TODAY, exam); h("span", { class: `crs-chip${d <= 21 ? " is-soon" : ""}` }, head, d >= 0 ? `Exam ${dmy(exam)}, in ${d} day${d === 1 ? "" : "s"}` : `Exam was ${dmy(exam)}`); }
   else h("span", { class: "crs-chip" }, head, "No exam date yet (set exam: YYYY-MM-DD)");
   if (page["hours-per-week"]) h("span", { class: "crs-sub" }, head, `${page["hours-per-week"]}h a week`);

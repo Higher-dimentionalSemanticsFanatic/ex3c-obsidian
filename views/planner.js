@@ -786,6 +786,9 @@ function render() {
   const prev = h("button", { class: "pln-btn" }, bar, "‹");
   const wk = h("button", { class: "pln-btn" }, bar, state.weekOffset === 0 ? "This week" : `Week ${state.weekOffset > 0 ? "+" : ""}${state.weekOffset}`);
   const nxt = h("button", { class: "pln-btn" }, bar, "›");
+  // the study year's week for the week shown ("Semester 1 · week 5 of 19"), when there is a study year
+  const sw = app.plugins.plugins["ex3c-agenda"]?.studyWeekLabel?.(iso(addDays(mondayOf(TODAY_D), state.weekOffset * 7)));
+  if (sw) h("span", { class: "pln-sub", title: "Study year week (Study tab, Study year)" }, bar, sw);
   prev.addEventListener("click", () => { state.weekOffset--; save(); render(); });
   nxt.addEventListener("click", () => { state.weekOffset++; save(); render(); });
   wk.addEventListener("click", () => { state.weekOffset = 0; save(); render(); });

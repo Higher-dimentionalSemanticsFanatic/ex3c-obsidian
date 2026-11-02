@@ -54,9 +54,19 @@ function parse(input) {
   const low = i => (toks[i] || "").toLowerCase().replace(/[,;]$/, "").replace(/\.$/, "");
   // a date starting at toks[i]: [isoDate, tokensUsed] or null. loose = after a word like due, do or start, where
   // short forms such as "1-3" and "sun" are dates too; on their own they stay text
-  const dateAt = (i, loose) => {
+  const dateAt = (i, loose, due = false) => {
     const w = low(i), w2 = low(i + 1);
     if (["today", "tonight"].includes(w)) return [iso(base), 1];
+    // "week 5", "wk5": week 5 of the term you are in, or of the next term once it is over; Monday, or Friday after due/by
+    const wk = w.match(/^(?:week|wk)(\d{1,2})$/) ?? (/^(week|wk)$/.test(w) && /^\d{1,2}$/.test(w2) ? [w, w2] : null);
+    const sy = wk && app.plugins.plugins["ex3c-agenda"];
+    if (sy?.studyYears) {
+      const now = iso(base), years = sy.studyYears();
+      // the first term, from the current one on, whose week n is not over yet
+      const week = years.flatMap(y => y.terms.map(t => ({ y, t }))).filter(x => x.t.end >= now)
+        .map(x => sy.studyTermWeeks(x.y, x.t).find(w => w.n === Number(wk[1]) && !w.brk)).find(w => w && iso(addDays(new Date(`${w.monday}T12:00:00`), 6)) >= now);
+      if (week) return [iso(addDays(new Date(`${week.monday}T12:00:00`), due ? 4 : 0)), wk[0] === w && w2 === wk[1] ? 2 : 1];
+    }
     if (["tomorrow", "tmr", "tmrw"].includes(w)) return [iso(addDays(base, 1)), 1];
     const toNextMonday = ((8 - base.getDay()) % 7) || 7;
     if (w === "next" && w2 === "week") return [iso(addDays(base, toNextMonday)), 2];
@@ -133,7 +143,7 @@ function parse(input) {
     if (/^".*"$/.test(raw)) { out.text.push(raw.slice(1, -1)); continue; }
     // dates after a word: "do fri" (⏳), "due 24-10" / "by fri" (📅), "start 1-11" (🛫)
     const kd = DO.includes(w) ? "date" : DUE.includes(w) ? "due" : START.includes(w) ? "startDate" : null;
-    if (kd && dateAt(i + 1, true)) { const [d, n] = dateAt(i + 1, true); out[kd] = d; i += n; continue; }
+    if (kd && dateAt(i + 1, true, kd === "due")) { const [d, n] = dateAt(i + 1, true, kd === "due"); out[kd] = d; i += n; continue; }
     // repeat on weekdays: "every mon wed fri", "every mon-fri", "every tue and thu"
     if (w === "every" && daysAt(i + 1)) {
       let j = i + 1, got;
