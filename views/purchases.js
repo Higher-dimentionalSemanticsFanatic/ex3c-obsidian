@@ -204,6 +204,7 @@ function draw() {
       const paid = PAID.get(itemKey(r.raw));
       if (paid) notes.push(`last paid ${money(paid.price)}${paid.shop ? ` at ${paid.shop}` : ""}, ${dmy(paid.date)}`);
       const T = propsOf(r), cell = (key, attr) => { const td = tr.createEl("td", attr); return PROPS && !i.done ? PROPS.control(td, key, T, { cls: "ex3c-cell" }) : td; };
+      if (!i.done) PROPS?.menu(tr, T);
       // its day, due date, priority and the rest under the name; the columns have their own
       if (PROPS && !i.done) { const line = itd.createEl("div", { cls: "ex3c-chips" }); PROPS.chips(line, T, { skip: ["price", "shop", "project", ...ex.map(k => FIELD_KEY[k] ?? `own:${k}`)] }); PROPS.plus(line, T); }
       if (notes.length) itd.createEl("div", { text: notes.join(" · "), attr: { style: "font-size:var(--font-smallest);color:var(--text-muted)" } });

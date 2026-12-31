@@ -594,7 +594,8 @@ async function undoLast() {
   try { localStorage.removeItem(UNDO_KEY); } catch (e) {}
   notify(`Undone: ${back} task${back === 1 ? "" : "s"} put back${changed ? `; ${changed} had changed since and were left alone` : ""}.`);
 }
-const schedule = (r, date) => act(r, line => planLine(line, date), line => planLine(line, date));
+// Unschedule (no date) clears the hour too: a time without a day is no plan. A task written in a daily note keeps it, that note is its day.
+const schedule = (r, date) => { const fn = line => planLine(date || /^01 Journal\/Daily\//.test(r.path) ? line : setTime(line, null), date); return act(r, fn, fn); };
 const shift = (r, n) => act(r, line => shiftLine(line, n), line => shiftLine(line, n));
 const toggle = r => act(r, "toggle", line => line.replace(/\[(.)\]/, (m, c) => (c === " " ? "[x]" : "[ ]")));
 const edit = r => act(r, "edit");
@@ -620,7 +621,7 @@ function taskMenu(ev, r) {
   if (!m.event) items.push({ title: m.done ? "Mark as not done" : "Mark as done", icon: "check-square", run: () => toggle(r) });
   EX3C.showMenu(ev, [...items, "-", { title: "Open in its note", icon: "file-text", run: () => openAt(r) }]);
 }
-const menuOn = (el, r) => el.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); if (!drag) taskMenu(ev, r); }); // during a drag the press is the drag's
+const menuOn = (el, r) => PROPS?.onMenu(el, ev => taskMenu(ev, r), { busy: () => !!drag }); // during a drag the press is the drag's
 
 function chips(parent, r, m, { showSched = false, noBlocked = false, showCost = false } = {}) {
   const P = (key, el) => asProp(key, el, r);
@@ -1359,12 +1360,12 @@ function poolItem(parent, r, { day = null } = {}) {
   const m = meta(r.raw);
   const it = h("div", { class: `pln-pi${picked === r.key ? " is-picked" : ""}${suggestion?.keys?.includes(r.key) ? " is-suggested" : ""}`, title: "Drag onto the hours, or tap it and then tap an hour", ...(AREA_COLORS[r.area] ? { style: `--blk:${AREA_COLORS[r.area]}` } : {}) }, parent);
   h("span", { class: "pln-text" }, it, label(r.raw));
-  const cs = h("span", { class: "pln-chips" }, it);
-  h("span", { class: `pln-chip${m.est === null ? " is-guess" : ""}`, title: m.spread ? `This day's share of the task` : m.est === null ? `No estimate yet; planned as ${GUESS} minutes` : "Estimate" }, cs, m.spread ? fmtEst(m.share ?? GUESS) : m.est === null ? `~${GUESS}m` : fmtEst(m.est));
-  if (m.spread && day) h("span", { class: "pln-chip", title: `Spread over ${m.ndays} days` }, cs, `${daysUntil(day) - daysUntil(m.start0) + 1}/${m.ndays}`);
-  else if (!m.spread && !m.recur && spanDays(m.est) > 1) h("span", { class: "pln-chip is-soon", title: `${fmtEst(m.est)} is more than your ${state.capacity} hours a day: putting it on the hours spreads it over ${spanDays(m.est)} days, ${fmtEst(m.est / spanDays(m.est))} a day plus buffer` }, cs, `⇉ ${spanDays(m.est)} days`);
-  if (m.recur) h("span", { class: "pln-chip", title: "Repeating task" }, cs, "🔁");
-  if (m.due) { const dd = daysUntil(m.due); h("span", { class: `pln-chip${dd < 0 ? " is-due" : dd <= 2 ? " is-soon" : ""}` }, cs, dd < 0 ? "overdue" : dd === 0 ? "due today" : `due ${dd}d`); }
+  const cs = h("span", { class: "pln-chips" }, it), P = (key, el) => asProp(key, el, r);
+  P("est", h("span", { class: `pln-chip${m.est === null ? " is-guess" : ""}`, title: m.spread ? `This day's share of the task` : m.est === null ? `No estimate yet; planned as ${GUESS} minutes` : "Estimate" }, cs, m.spread ? fmtEst(m.share ?? GUESS) : m.est === null ? `~${GUESS}m` : fmtEst(m.est)));
+  if (m.spread && day) P("do", h("span", { class: "pln-chip", title: `Spread over ${m.ndays} days` }, cs, `${daysUntil(day) - daysUntil(m.start0) + 1}/${m.ndays}`));
+  else if (!m.spread && !m.recur && spanDays(m.est) > 1) P("est", h("span", { class: "pln-chip is-soon", title: `${fmtEst(m.est)} is more than your ${state.capacity} hours a day: putting it on the hours spreads it over ${spanDays(m.est)} days, ${fmtEst(m.est / spanDays(m.est))} a day plus buffer` }, cs, `⇉ ${spanDays(m.est)} days`));
+  if (m.recur) P("repeat", h("span", { class: "pln-chip", title: "Repeating task" }, cs, "🔁"));
+  if (m.due) { const dd = daysUntil(m.due); P("due", h("span", { class: `pln-chip${dd < 0 ? " is-due" : dd <= 2 ? " is-soon" : ""}`, title: `Due ${dayLabel(m.due)}` }, cs, dd < 0 ? "overdue" : dd === 0 ? "due today" : `due ${dd}d`)); }
   it.addEventListener("click", () => { if (suppressClick) return; picked = picked === r.key ? null : r.key; render(); });
   draggable(it, r, "pool");
   menuOn(it, r);

@@ -193,7 +193,7 @@ function project(path, host = dv.container) {
       if (isNext) right.createEl("span", { text: "next", attr: { style: "font-size:0.75em;padding:0 6px;border-radius:8px;background:var(--interactive-accent);color:var(--text-on-accent)" } });
       if (!d) PROPS?.plus(right, T);
       iconButton(right, "pencil", "Edit task", async () => { if (await writeTask(r, "edit")) draw(); });
-      if (PROPS) row.addEventListener("contextmenu", e => { e.preventDefault(); PROPS.list(T(), e); });
+      PROPS?.menu(row, T);
     }
   }
   draw();
@@ -328,7 +328,7 @@ function labelRow(labels, r, i, path, ROW, opts = {}) {
     const T = propsOf(r);
     if (!r.kids.length && !r.done) PROPS.control(meta, "est", T);
     if (!r.done) PROPS.plus(lab, T);
-    lab.addEventListener("contextmenu", e => { e.preventDefault(); PROPS.list(T(), e); });
+    PROPS.menu(lab, T);
   }
   return lab;
 }
