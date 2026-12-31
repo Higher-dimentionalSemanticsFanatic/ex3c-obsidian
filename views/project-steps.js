@@ -90,6 +90,10 @@ function iconButton(parent, icon, label, onClick) {
 }
 // ---- end shared ----
 
+// A step's values are controls: EX3C AgendA's small pickers (plugin.props) write the step's own line, + lists them all.
+const PROPS = app.plugins.plugins["ex3c-agenda"]?.props;
+const propsOf = (r, after) => () => ({ path: r.path, line: r.line, raw: r.raw, changed: (line, at) => { r.raw = line; r.line = at; after?.(); void PROPS.indexed(r.path).then(() => redraw()); } });
+
 // ⛔ waits for the open task with that 🆔, anywhere in the vault (as in the Tasks plugin and the planner).
 // A step whose blocker is still open shows a ⛔ badge; "available" means nothing it waits for is open.
 const OPEN_IDS = new Map();
@@ -160,7 +164,7 @@ function project(path, host = dv.container) {
 
     for (const r of rows) {
       const d = done(r), isNext = nexts.includes(r), f = parseFields(r.raw);
-      const row = box.createEl("div", { attr: { style: `display:flex;gap:0.5em;align-items:center;padding:2px 4px;margin-left:${r.depth * 1.6}em;border-radius:4px;${isNext ? "background:var(--background-modifier-hover);" : ""}` } });
+      const row = box.createEl("div", { cls: "pg-step", attr: { style: `display:flex;flex-wrap:wrap;gap:2px 0.5em;align-items:center;padding:2px 4px;margin-left:${r.depth * 1.6}em;border-radius:4px;${isNext ? "background:var(--background-modifier-hover);" : ""}` } });
       const cb = row.createEl("input", { type: "checkbox", cls: "task-list-item-checkbox" });
       cb.checked = d;
       cb.addEventListener("click", async e => {
@@ -173,18 +177,23 @@ function project(path, host = dv.container) {
         draw();
       });
       row.createEl("span", { text: r.num, attr: { style: "color:var(--text-muted);font-variant-numeric:tabular-nums;min-width:2.5em" } });
-      const txt = row.createEl("span", { text: clean(r.raw), attr: { style: `cursor:pointer;${d ? "color:var(--text-faint);text-decoration:line-through;" : ""}` } });
+      const txt = row.createEl("span", { text: clean(r.raw), attr: { style: `cursor:pointer;flex:1 1 11em;min-width:0;${d ? "color:var(--text-faint);text-decoration:line-through;" : ""}` } });
       txt.addEventListener("click", () => app.workspace.openLinkText(path, "", false, { eState: { line: r.line } }));
-      const right = row.createEl("span", { attr: { style: "margin-left:auto;display:flex;gap:0.4em;align-items:center" } });
+      const right = row.createEl("span", { attr: { style: "margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px 0.4em;align-items:center" } });
       const price = num(f.price), qty = num(f.qty) ?? 1;
       const mins = r.kids.length ? left(r) : own(r);
-      if (mins) right.createEl("span", { text: r.kids.length ? `${fmtEst(mins)} left` : fmtEst(mins), attr: { title: r.kids.length ? "Estimated time still open in this step" : "Estimate", style: `color:var(--text-muted);font-size:0.85em;white-space:nowrap;${r.kids.length ? "font-style:italic;" : ""}` } });
-      if (price !== undefined) right.createEl("span", { text: qty !== 1 ? `${qty} × ${money(price)}` : money(price), attr: { style: "color:var(--text-muted);font-size:0.85em;white-space:nowrap" } });
+      const T = propsOf(r, draw);
+      if (mins && (r.kids.length || !PROPS)) right.createEl("span", { text: r.kids.length ? `${fmtEst(mins)} left` : fmtEst(mins), attr: { title: r.kids.length ? "Estimated time still open in this step" : "Estimate", style: `color:var(--text-muted);font-size:0.85em;white-space:nowrap;${r.kids.length ? "font-style:italic;" : ""}` } });
+      // what is set on the step: day, due, length, priority, price, shop and the rest, each opening its own picker
+      if (PROPS) PROPS.chips(right, T, { skip: ["project", "deps", ...(r.kids.length ? ["est"] : [])] });
+      else if (price !== undefined) right.createEl("span", { text: qty !== 1 ? `${qty} × ${money(price)}` : money(price), attr: { style: "color:var(--text-muted);font-size:0.85em;white-space:nowrap" } });
       const wf = waitsFor(r);
-      if (wf.length) right.createEl("span", { text: "⛔ blocked", attr: { title: `Waits for: ${wf.join(", ")}`, style: "font-size:0.75em;padding:0 6px;border-radius:8px;border:1px solid var(--color-red);color:var(--color-red);white-space:nowrap" } });
+      if (wf.length) { const b = right.createEl("span", { text: "⛔ blocked", attr: { title: `Waits for: ${wf.join(", ")}`, style: "font-size:0.75em;padding:0 6px;border-radius:8px;border:1px solid var(--color-red);color:var(--color-red);white-space:nowrap" } }); PROPS?.control(b, "deps", T); }
       if (r.kids.length && !d) { const ls = r.kids.flatMap(function lv(k) { return k.kids.length ? k.kids.flatMap(lv) : [k]; }), c = ls.filter(k => !done(k)).reduce((t, k) => t + costOf(k), 0); right.createEl("span", { text: `${ls.filter(done).length} of ${ls.length}${c ? ` · ${money(c)} to buy` : ""}`, attr: { title: "Sub-steps done, and what is still to buy under this step", style: "color:var(--text-muted);font-size:0.85em;white-space:nowrap" } }); }
       if (isNext) right.createEl("span", { text: "next", attr: { style: "font-size:0.75em;padding:0 6px;border-radius:8px;background:var(--interactive-accent);color:var(--text-on-accent)" } });
+      if (!d) PROPS?.plus(right, T);
       iconButton(right, "pencil", "Edit task", async () => { if (await writeTask(r, "edit")) draw(); });
+      if (PROPS) row.addEventListener("contextmenu", e => { e.preventDefault(); PROPS.list(T(), e); });
     }
   }
   draw();
@@ -314,7 +323,13 @@ function labelRow(labels, r, i, path, ROW, opts = {}) {
     const bk = lab.createEl("span", { cls: "pg-blocked", text: "⛔", attr: { title: `Blocked: waits for ${r.blockedBy.join(", ")}. Click to remove a link.` } });
     bk.addEventListener("click", e => { e.stopPropagation(); linkMenu(e, r, depsOf(r).filter(id => OPEN_IDS.has(id))); });
   }
-  lab.createEl("span", { cls: "pg-meta", text: rowMeta(r, path) });
+  const meta = lab.createEl("span", { cls: "pg-meta", text: rowMeta(r, path) });
+  if (PROPS) {
+    const T = propsOf(r);
+    if (!r.kids.length && !r.done) PROPS.control(meta, "est", T);
+    if (!r.done) PROPS.plus(lab, T);
+    lab.addEventListener("contextmenu", e => { e.preventDefault(); PROPS.list(T(), e); });
+  }
   return lab;
 }
 // the row behind the chart: a faint band for a top-level parent
@@ -1016,7 +1031,8 @@ if (input?.allProjects && files.length) {
 .pg-label.is-parent .pg-text { font-weight: 600; }
 .pg-chev { width: 12px; flex-shrink: 0; color: var(--text-muted); cursor: pointer; font-size: 10px; text-align: center; }
 .pg-meta { margin-left: auto; padding: 0 6px 0 8px; color: var(--text-muted); font-size: 11px; white-space: nowrap; flex-shrink: 0; font-variant-numeric: tabular-nums; }
-@media (max-width: 600px) { .pg-meta { display: none; } }
+.pg-meta + .ex3c-plus { flex-shrink: 0; margin: 0 4px 0 -4px; }
+@media (max-width: 600px) { .pg-meta, .pg-label .ex3c-plus { display: none; } }
 .pg-bracket { position: absolute; height: 7px; z-index: 3; box-sizing: border-box; border: 2px solid var(--text-muted); border-top: none; border-radius: 0 0 2px 2px; cursor: grab; background: transparent; }
 .pg-bracket.is-nested { border-width: 1px; height: 5px; opacity: .8; }
 .pg-bracket-fill { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--text-muted) 55%, transparent); }
