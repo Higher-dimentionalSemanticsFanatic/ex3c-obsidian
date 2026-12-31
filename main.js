@@ -4137,7 +4137,7 @@ function typedPrice(text) {
   let s = String(text ?? "").trim().replace(/^(?:€|\$|£|eur|euro)\s*|\s*(?:€|eur|euros?)$/giu, "").replace(/\s/g, "");
   if (s.includes(",") && s.includes(".")) s = s.lastIndexOf(",") > s.lastIndexOf(".") ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
   else s = s.replace(",", ".");
-  return /^\d+(\.\d+)?$|^\.\d+$/.test(s) ? Number(s) : null;
+  return /^\d+(\.\d*)?$|^\.\d+$/.test(s) ? Number(s) : null; // "12," is on its way to 12,50
 }
 
 class TaskPropSheet extends Modal {
@@ -4933,6 +4933,38 @@ function taskLineExtension(props) {
     }
   }, { decorations: (v) => v.decorations });
 }
+// Live Preview, in every note: Dataview keeps drawing the old [name:: value] when it changes while the cursor is elsewhere (a
+// picker, the planner, undo, sync), and once the cursor moves Obsidian leaves its place empty. So right after such a change
+// the field is drawn again: a new mark around it, from the character before it, makes the editor redraw all of it, and
+// setting the same selection makes Dataview look.
+function freshFields() {
+  const { Decoration, ViewPlugin } = require("@codemirror/view"), FIELD = /[[(][^\][()]+::[^\])]*[\])]/gu;
+  return ViewPlugin.fromClass(class {
+    constructor(view) { this.view = view; this.decorations = Decoration.none; this.rev = 0; this.at = []; }
+    destroy() { window.clearTimeout(this.timer); }
+    update(u) {
+      if (!u.docChanged) return;
+      this.decorations = this.decorations.map(u.changes); this.at = this.at.map((p) => u.changes.mapPos(p, 1));
+      if (!u.state.field(OBSIDIAN.editorLivePreviewField, false)) return;
+      u.changes.iterChangedRanges((_a, _z, from, to) => {
+        for (const v of u.view.visibleRanges) {
+          const a = Math.max(from, v.from), z = Math.min(to, v.to); if (a > z) continue;
+          for (let n = u.state.doc.lineAt(a).number, end = u.state.doc.lineAt(z).number; n <= end; n++) if (this.fields(u.state, n).some(([s, e]) => to >= s && from <= e)) this.at.push(u.state.doc.line(n).from);
+        }
+      });
+      if (this.at.length) { window.clearTimeout(this.timer); this.timer = window.setTimeout(() => this.draw(), 0); }
+    }
+    // the drawn fields of a line: not the one the cursor is in, that is plain text
+    fields(state, n) { const l = state.doc.line(n); return !l.text.includes("::") ? [] : [...l.text.matchAll(FIELD)].map((m) => [l.from + m.index, l.from + m.index + m[0].length]).filter(([s, e]) => !state.selection.ranges.some((r) => r.from <= e && r.to >= s)); }
+    draw() {
+      const { state } = this.view, lines = [...new Set(this.at.map((p) => state.doc.lineAt(Math.min(p, state.doc.length)).number))]; this.at = [];
+      if (this.view.composing) return;
+      const mark = Decoration.mark({ attributes: { "data-ex3c-rev": String(++this.rev) } });
+      this.decorations = Decoration.set(lines.flatMap((n) => this.fields(state, n).filter(([s]) => s > 0).map(([s, e]) => mark.range(s - 1, e))), true);
+      this.view.dispatch({ selection: state.selection });
+    }
+  }, { decorations: (v) => v.decorations });
+}
 // Reading view: the same + and values. Dates are left to the Tasks plugin, whose date picker opens on them there. Tasks draws
 // its lines anew a moment after Obsidian did (steps as copies), so clicks are heard on the whole section and a lost + is put back.
 function taskLineReading(props, el, ctx) {
@@ -4983,7 +5015,7 @@ module.exports = class LifeOSPlugin extends Plugin {
     // the values of a task as controls (see "task properties"): shared by the widgets, and on the task lines in notes
     this.props = new TaskProps(this);
     this.register(() => this.props.close());
-    try { this.registerEditorExtension(taskLineExtension(this.props)); } catch (error) { console.error("EX3C AgendA: the values on task lines in notes cannot be clicked.", error); }
+    try { this.registerEditorExtension([taskLineExtension(this.props), freshFields()]); } catch (error) { console.error("EX3C AgendA: the values on task lines in notes cannot be clicked.", error); }
     this.registerMarkdownPostProcessor((el, ctx) => taskLineReading(this.props, el, ctx), 1000);
     this.registerView("life-os-brain", (leaf) => new LifeOSBrainView(leaf));
     this.registerView(PALETTE_VIEW, (leaf) => new LifeOSWidgetPaletteView(leaf, this));
