@@ -384,7 +384,7 @@ for (const [name, typed, typedNote, syntax, syntaxNote] of ROWS) {
   const t1 = h("td", {}, tr); codes(t1, typed); if (typedNote) h("span", { class: "qc-note" }, t1, ` ${typedNote}`);
   const t2 = h("td", {}, tr); codes(t2, syntax); if (syntaxNote) h("span", { class: "qc-note" }, t2, ` ${syntaxNote}`);
 }
-help.insertAdjacentHTML("beforeend", `<p>Words in "quotes" always stay text, for example <code>"Friday meeting notes"</code>. On their own, <code>1-3</code> and <code>sun</code> stay text; write <code>do 1-3</code> or <code>on sun</code> for a date. To change a task later, right-click it in the planner (on a phone: press and hold it, then let go) and pick <b>Edit task</b>, or put the cursor on it in a note and run <b>Tasks: Create or edit task</b>. Its Fields section sets the length, price, shop, link and your own fields.</p>`);
+help.insertAdjacentHTML("beforeend", `<p>Words in "quotes" always stay text, for example <code>"Friday meeting notes"</code>. On their own, <code>1-3</code> and <code>sun</code> stay text; write <code>do 1-3</code> or <code>on sun</code> for a date. To change a task later, click the value you want to change (its date, length, price, shop), or the <b>+</b> beside the task for all its properties. That works in every list here and on the task line in a note.</p>`);
 const addedBox = h("div", {}, root);
 
 const linesOf = () => ta.value.split("\n").map(s => s.trim()).filter(Boolean);
