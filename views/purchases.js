@@ -73,6 +73,12 @@ function iconButton(parent, icon, label, onClick) {
 }
 // ---- end shared ----
 
+// Every cell is a control: EX3C AgendA's small pickers (plugin.props) write the value on the task's own line.
+const PROPS = app.plugins.plugins["ex3c-agenda"]?.props;
+const propsOf = r => () => ({ path: r.path, line: r.line, raw: r.raw, changed: (line, at) => { r.raw = line; r.line = at; controls(); draw(); } });
+const FIELD_NAME = { est: "Length", commute: "Commute", link: "Link", mode: "Order", with: "Beside" }, nameOf = k => FIELD_NAME[k] ?? k;
+const FIELD_KEY = { est: "est", commute: "commute", link: "link", mode: "order", with: "order" }; // an extra column to its picker; the rest are own fields
+
 // Areas: a task's #<area> tag, otherwise its note's area property (the area list is the app's Areas).
 const AREA = input?.area || null;
 const AREA_KEYS = app.plugins?.plugins?.["ex3c-agenda"]?.areaKeys?.() ?? ["work", "study", "personal"];
@@ -102,7 +108,7 @@ const rows = allTasks
 function info(r) {
   const fields = parseFields(r.raw);
   const p = num(fields.price), price = p ?? 0, qty = num(fields.qty) ?? 1, shops = shopsOf(r.raw);
-  return { fields, item: clean(r.raw), qty, price, priced: p !== undefined, total: price * qty, shops, shop: shops.join(", "), project: r.project, done: isDoneLine(r.raw) };
+  return { fields, item: PROPS?.title(r.raw) ?? clean(r.raw), qty, price, priced: p !== undefined, total: price * qty, shops, shop: shops.join(", "), project: r.project, done: isDoneLine(r.raw) };
 }
 
 let state = { sort: "total", desc: true, group: "shop" };
@@ -125,7 +131,7 @@ function controls() {
     s.value = opts.some(o => o[0] === state[key]) ? state[key] : opts[0][0];
     s.addEventListener("change", () => { state[key] = s.value; save(); draw(); });
   };
-  sel("Sort by", "sort", [["total", "Total"], ["price", "Unit price"], ["qty", "Quantity"], ["shop", "Shop"], ["project", "Project"], ["item", "Item"], ...extras().map(k => [k, k])]);
+  sel("Sort by", "sort", [["total", "Total"], ["price", "Unit price"], ["qty", "Quantity"], ["shop", "Shop"], ["project", "Project"], ["item", "Item"], ...extras().map(k => [k, nameOf(k)])]);
   const dir = bar.createEl("button", { text: state.desc ? "High to low" : "Low to high" });
   dir.addEventListener("click", () => { state.desc = !state.desc; save(); controls(); draw(); });
   sel("Group by", "group", [["shop", "Shop"], ["project", "Project"], ["none", "Nothing"]]);
@@ -167,7 +173,7 @@ function draw() {
   // wide on a phone: the table scrolls sideways inside its card, the page does not
   const table = out.createEl("div", { attr: { style: "overflow-x:auto;max-width:100%" } }).createEl("table");
   const hr = table.createEl("thead").createEl("tr");
-  for (const c of cols) hr.createEl("th", { text: c });
+  for (const c of cols) hr.createEl("th", { text: nameOf(c) });
   const body = table.createEl("tbody");
   const sum = es => es.filter(e => !e.i.done).reduce((s, e) => s + e.i.total, 0);
   for (const [g, es] of groups) {
@@ -197,13 +203,16 @@ function draw() {
       if (also.length) notes.push(`also at ${also.join(", ")}`);
       const paid = PAID.get(itemKey(r.raw));
       if (paid) notes.push(`last paid ${money(paid.price)}${paid.shop ? ` at ${paid.shop}` : ""}, ${dmy(paid.date)}`);
+      const T = propsOf(r), cell = (key, attr) => { const td = tr.createEl("td", attr); return PROPS && !i.done ? PROPS.control(td, key, T, { cls: "ex3c-cell" }) : td; };
+      // its day, due date, priority and the rest under the name; the columns have their own
+      if (PROPS && !i.done) { const line = itd.createEl("div", { cls: "ex3c-chips" }); PROPS.chips(line, T, { skip: ["price", "shop", "project", ...ex.map(k => FIELD_KEY[k] ?? `own:${k}`)] }); PROPS.plus(line, T); }
       if (notes.length) itd.createEl("div", { text: notes.join(" · "), attr: { style: "font-size:var(--font-smallest);color:var(--text-muted)" } });
-      tr.createEl("td", { text: String(i.qty) });
-      tr.createEl("td", { text: i.priced ? money(i.price) : "no price", attr: i.priced ? {} : { style: "color:var(--text-faint)" } });
+      cell("qty", { text: String(i.qty) });
+      cell("price", { text: i.priced ? money(i.price) : "no price", attr: i.priced ? {} : { style: "color:var(--text-faint)" } });
       tr.createEl("td", { text: i.priced ? money(i.total) : "" });
-      if (state.group !== "shop") tr.createEl("td", { text: i.shop });
-      if (state.group !== "project") tr.createEl("td", { text: i.project });
-      for (const k of ex) tr.createEl("td", { text: i.fields[k] ?? "" });
+      if (state.group !== "shop") cell("shop", { text: i.shop });
+      if (state.group !== "project") { if (PROPS?.isProject(r.path)) tr.createEl("td", { text: i.project }); else cell("project", { text: i.project }); }
+      for (const k of ex) cell(FIELD_KEY[k] ?? `own:${k}`, { text: i.fields[k] ?? "" });
       iconButton(tr.createEl("td"), "pencil", "Edit task", async () => { if (await writeTask(r, "edit")) { controls(); draw(); } });
     }
     if (g && groupRows.length > 1) footer(body, cols, groupRows, `${g} total`);

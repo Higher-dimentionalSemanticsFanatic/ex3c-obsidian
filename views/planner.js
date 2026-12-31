@@ -601,11 +601,15 @@ const edit = r => act(r, "edit");
 const openAt = r => { try { app.workspace.openLinkText(r.path, "", false, { eState: { line: r.line } }); } catch (e) { console.warn(e); } };
 // A task's menu: right-click it, or on a phone press and hold it and let go without moving (moving drags it).
 // Edit task is the Tasks plugin's dialog, where EX3C AgendA adds the fields (length, price, shop and the rest).
-const EX3C = app.plugins.plugins["ex3c-agenda"];
+// Properties… and a click on a value open EX3C AgendA's small pickers (plugin.props): one property, written on the task's line.
+const EX3C = app.plugins.plugins["ex3c-agenda"], PROPS = EX3C?.props;
+const propsOf = r => () => ({ path: r.path, line: r.line, raw: r.raw, plan: planLine, changed: (line, at, before) => UI.changed?.(r.path, before, line, at) });
+const asProp = (key, el, r) => (PROPS && !meta(r.raw).event ? PROPS.control(el, key, propsOf(r), { guard: () => suppressClick }) : el);
 function taskMenu(ev, r) {
   ev?.preventDefault?.();
   if (!EX3C?.showMenu) { edit(r); return; }
-  const m = meta(r.raw), items = [];
+  const m = meta(r.raw), items = [], at = { clientX: ev?.clientX, clientY: ev?.clientY };
+  if (!m.event && PROPS) items.push({ title: "Properties…", icon: "sliders-horizontal", run: () => PROPS.list(propsOf(r)(), at) });
   if (!m.event) items.push({ title: "Edit task…", icon: "pencil", run: () => edit(r) });
   if (!m.done && !m.event && !m.recur) {
     if (m.sched !== TODAY) items.push({ title: "Do today", icon: "calendar-check", run: () => schedule(r, TODAY) });
@@ -618,24 +622,27 @@ function taskMenu(ev, r) {
 }
 const menuOn = (el, r) => el.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); if (!drag) taskMenu(ev, r); }); // during a drag the press is the drag's
 
-function chips(parent, r, m, { showSched = false, noBlocked = false } = {}) {
-  if (m.start !== null) h("span", { class: "pln-chip is-time", title: "Time block (set in Day Planner or by Put on the timeline)" }, parent, `${clock(m.start)} - ${clock(m.end)}`);
+function chips(parent, r, m, { showSched = false, noBlocked = false, showCost = false } = {}) {
+  const P = (key, el) => asProp(key, el, r);
+  if (m.start !== null) P("time", h("span", { class: "pln-chip is-time", title: "Time block (set in Day Planner or by Put on the timeline)" }, parent, `${clock(m.start)} - ${clock(m.end)}`));
   if (m.event) { h("span", { class: "pln-chip", title: "Calendar event" }, parent, "event"); return; }
   const est = m.est;
-  h("span", { class: `pln-chip${est === null ? " is-guess" : ""}`, title: est === null ? `No estimate yet; planned as ${GUESS} minutes` : "Estimate" }, parent, est === null ? `~${GUESS}m` : fmtEst(est));
-  if (m.spread) h("span", { class: "pln-chip", title: `Spread over ${m.ndays} days (🛫 ${dayLabel(m.start0)} to ⏳ ${dayLabel(m.sched)}), ${fmtEst(m.share ?? 0)} a day` }, parent, `${m.ndays} days`);
-  else if (!m.recur && est !== null && spanDays(est) > 1) h("span", { class: "pln-chip is-soon", title: m.sched ? `Longer than your ${state.capacity} hours a day but planned on one day: ⇉ spreads it over ${spanDays(est)} days` : `Longer than your ${state.capacity} hours a day: planning it spreads it over ${spanDays(est)} days` }, parent, m.sched ? "over a day" : `${spanDays(est)} days`);
-  if (m.soon) { const l = soonLeft(m); h("span", { class: `pln-chip${l !== null && l < 0 ? " is-due" : " is-soon"}`, title: "In ## Soon: plan it within a month of capture" }, parent, l === null ? "soon" : l < 0 ? `soon, ${-l}d over` : `soon, ${l}d left`); }
-  if (m.recur) h("span", { class: "pln-chip", title: "Repeating task: ticking it makes the next one (Tasks plugin); the planner never moves its date" }, parent, "repeats");
+  P("est", h("span", { class: `pln-chip${est === null ? " is-guess" : ""}`, title: est === null ? `No estimate yet; planned as ${GUESS} minutes` : "Estimate" }, parent, est === null ? `~${GUESS}m` : fmtEst(est)));
+  if (m.spread) P("do", h("span", { class: "pln-chip", title: `Spread over ${m.ndays} days (🛫 ${dayLabel(m.start0)} to ⏳ ${dayLabel(m.sched)}), ${fmtEst(m.share ?? 0)} a day` }, parent, `${m.ndays} days`));
+  else if (!m.recur && est !== null && spanDays(est) > 1) P("est", h("span", { class: "pln-chip is-soon", title: m.sched ? `Longer than your ${state.capacity} hours a day but planned on one day: ⇉ spreads it over ${spanDays(est)} days` : `Longer than your ${state.capacity} hours a day: planning it spreads it over ${spanDays(est)} days` }, parent, m.sched ? "over a day" : `${spanDays(est)} days`));
+  if (m.soon) { const l = soonLeft(m); P("do", h("span", { class: `pln-chip${l !== null && l < 0 ? " is-due" : " is-soon"}`, title: "In ## Soon: plan it within a month of capture" }, parent, l === null ? "soon" : l < 0 ? `soon, ${-l}d over` : `soon, ${l}d left`)); }
+  if (m.recur) P("repeat", h("span", { class: "pln-chip", title: "Repeating task: ticking it makes the next one (Tasks plugin); the planner never moves its date" }, parent, "repeats"));
   if (m.due) {
     const d = daysUntil(m.due);
-    h("span", { class: `pln-chip${d < 0 ? " is-due" : d <= 2 ? " is-soon" : ""}`, title: `Due ${m.due}` }, parent, d < 0 ? `overdue ${-d}d` : d === 0 ? "due today" : d === 1 ? "due tomorrow" : `due in ${d}d`);
+    P("due", h("span", { class: `pln-chip${d < 0 ? " is-due" : d <= 2 ? " is-soon" : ""}`, title: `Due ${dayLabel(m.due)}` }, parent, d < 0 ? `overdue ${-d}d` : d === 0 ? "due today" : d === 1 ? "due tomorrow" : `due in ${d}d`));
   }
-  if (m.pri < 3) h("span", { class: "pln-chip", title: m.ownPri === m.pri ? "Priority" : m.pri === 0 ? "Study task: highest unless you give it a priority" : "In Soon: medium unless you give it a priority" }, parent, PRI_LABEL[m.pri]);
-  if (m.shops.length) h("span", { class: "pln-chip", title: `Bought on one trip with the other tasks for ${m.shops.join(" or ")} (the [shop::] field)` }, parent, `🛒 ${m.shops.join(" / ")}`);
-  if (showSched && m.sched) h("span", { class: "pln-chip" }, parent, dayLabel(m.sched));
+  if (m.pri < 3) P("pri", h("span", { class: "pln-chip", title: m.ownPri === m.pri ? "Priority" : m.pri === 0 ? "Study task: highest unless you give it a priority" : "In Soon: medium unless you give it a priority" }, parent, PRI_LABEL[m.pri]));
+  if (m.shops.length) P("shop", h("span", { class: "pln-chip", title: `Bought on one trip with the other tasks for ${m.shops.join(" or ")} (the [shop::] field)` }, parent, `🛒 ${m.shops.join(" / ")}`));
+  if (showCost && m.cost !== null) P("price", h("span", { class: "pln-chip", title: "What it costs: price × quantity" }, parent, m.cost.toLocaleString(undefined, { style: "currency", currency: "EUR" })));
+  if (showSched && m.sched) P("do", h("span", { class: "pln-chip", title: "The day it is planned for" }, parent, dayLabel(m.sched)));
   // planned or not, a step whose ⛔ blocker is still open says so
-  if (!noBlocked && !m.done && r && blockers(r).length) h("span", { class: "pln-chip is-due", title: `Blocked: waits for ${blockers(r).map(b => label(b.raw)).join(", ")} (⛔)` }, parent, "⛔ blocked");
+  if (!noBlocked && !m.done && r && blockers(r).length) P("deps", h("span", { class: "pln-chip is-due", title: `Blocked: waits for ${blockers(r).map(b => label(b.raw)).join(", ")} (⛔)` }, parent, "⛔ blocked"));
+  if (!m.done) PROPS?.plus(parent, propsOf(r), { guard: () => suppressClick });
 }
 // Work in a list of tasks; a task spread over days counts its share for one day.
 function minutes(list) {
@@ -936,8 +943,7 @@ function render() {
     const tx = h("span", { style: "cursor:pointer" }, c1, label(r.raw));
     tx.addEventListener("click", () => openAt(r));
     h("div", { class: "pln-sub" }, c1, r.project);
-    const c2 = h("td", {}, tr); chips(c2, r, m);
-    if (m.cost !== null) h("span", { class: "pln-chip" }, c2, m.cost.toLocaleString(undefined, { style: "currency", currency: "EUR" }));
+    const c2 = h("td", {}, tr); chips(c2, r, m, { showCost: true });
     const c3 = h("td", { class: "pln-c-act", style: "white-space:nowrap;text-align:right" }, tr);
     const b1 = h("button", { class: "pln-btn" }, c3, "Today"); b1.addEventListener("click", () => schedule(r, TODAY));
     const b2 = h("button", { class: "pln-btn", style: "margin-left:3px" }, c3, "Tomorrow"); b2.addEventListener("click", () => schedule(r, TOMORROW));
@@ -945,7 +951,7 @@ function render() {
     h("option", { value: "" }, sel, "Day…");
     for (const d of days.slice(2)) h("option", { value: d }, sel, dayLabel(d));
     sel.addEventListener("change", () => { if (sel.value) schedule(r, sel.value); });
-    const pe = h("span", { class: "pln-acts", style: "margin-left:4px", title: "Edit task: dates, priority, length, price… (or right-click the task)" }, c3);
+    const pe = h("span", { class: "pln-acts", style: "margin-left:4px", title: "Edit task: its text and everything else (or right-click the task)" }, c3);
     h("span", {}, pe, "✎").addEventListener("click", () => edit(r));
     menuOn(tr, r);
   }
@@ -979,7 +985,7 @@ function render() {
       const tx = h("span", { style: "cursor:pointer;color:var(--text-muted)" }, c1, label(r.raw));
       tx.addEventListener("click", () => openAt(r));
       h("div", { class: "pln-sub" }, c1, `${r.project} · ${blockers(r).length ? `blocked by ⛔ ${blockers(r).map(b => label(b.raw)).join(", ")}` : r.after ? `after: ${r.after}` : "waiting"}`);
-      const c2 = h("td", {}, tr); chips(c2, r, m, { noBlocked: true });
+      const c2 = h("td", {}, tr); chips(c2, r, m, { noBlocked: true, showCost: true });
       const c3 = h("td", { class: "pln-c-act", style: "white-space:nowrap;text-align:right" }, tr);
       const b = h("button", { class: "pln-btn", title: "Plan it anyway" }, c3, "Today"); b.addEventListener("click", () => schedule(r, TODAY));
       const b2 = h("button", { class: "pln-btn", style: "margin-left:3px" }, c3, "Tomorrow"); b2.addEventListener("click", () => schedule(r, TOMORROW));
@@ -991,6 +997,14 @@ function render() {
 // Dataview reruns this view after every note edit, so what you are looking at is kept on window between runs.
 const UI = (window.__compassPlanner ??= {});
 if (UI.today !== TODAY) Object.assign(UI, { today: TODAY, day: TODAY, picked: null, gridScroll: {} });
+// a picker wrote a task's line: whichever run of this view is on screen takes the new line and redraws at once
+UI.changed = (path, before, line, at) => {
+  if (!root.isConnected) return;
+  const same = EVERY.filter(x => x.path === path && PROPS.key(x.raw) === PROPS.key(before)), r = same.find(x => x.line === at) ?? same[0];
+  if (!r) return;
+  for (const set of [SOON_LINES, STUDY_LINES]) if (set.has(r.raw.trim())) set.add(line.trim());
+  r.raw = line; r.line = at; render();
+};
 let tlDay = UI.day;
 let picked = UI.picked; // key of a pool task chosen by tap; the next tap on the timeline places it
 const scrollerOf = el => { for (let p = el?.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) return p; } return null; };
@@ -1417,8 +1431,8 @@ function hourGrid(parent, day, g0, g1, timed, { labels = true } = {}) {
     const el = h("div", { class: `pln-blk${m.event ? " is-event" : ""}${m.done ? " is-done" : ""}`, style: `top:${(b.s - g0) * PXM}px;height:${Math.max(18, (b.e - b.s) * PXM - 2)}px;left:calc(${b.lane * w}% + 2px);width:calc(${w}% - 4px)${areaStyle(b.r.area)}` }, grid);
     const top = h("div", {}, el);
     if (!m.event) { const cb = h("input", { type: "checkbox", class: "task-list-item-checkbox", style: "margin:0 4px 0 0;vertical-align:middle" }, top); cb.checked = m.done; cb.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); toggle(b.r); }); }
-    h("span", { class: "pln-bt" }, top, `${clock(b.s)} - ${clock(b.e)} `);
-    h("span", {}, top, label(b.r.raw));
+    asProp("time", h("span", { class: "pln-bt" }, top, `${clock(b.s)} - ${clock(b.e)}`), b.r);
+    h("span", {}, top, ` ${label(b.r.raw)}`);
     el.addEventListener("click", ev => { if (suppressClick || ev.target.closest("input, .pln-x, .pln-rs")) return; openAt(b.r); });
     if (m.event) { el.title = "Calendar event: re-import the calendar to change it"; continue; }
     el.title = "Drag to move, drag the bottom edge to change the length, click to open";
@@ -1583,7 +1597,7 @@ function item(parent, r, { day, showSched } = {}) {
   menuOn(row, r);
   if (m.done) return;
   const acts = h("span", { class: "pln-acts" }, row);
-  if (!m.event) h("span", { title: "Edit task: dates, priority, length, price… (or right-click the task)" }, acts, "✎").addEventListener("click", () => edit(r));
+  if (!m.event) h("span", { title: "Edit task: its text and everything else (or right-click the task)" }, acts, "✎").addEventListener("click", () => edit(r));
   if (m.recur) return; // the Tasks plugin owns a repeating task's dates
   if (!m.spread && m.sched && spanDays(m.est) > 1) h("span", { title: `Longer than your ${state.capacity} hours a day: spread it over ${spanDays(m.est)} days from ${dayLabel(m.sched)}` }, acts, "⇉").addEventListener("click", () => schedule(r, m.sched));
   h("span", { title: m.spread ? "All its days one day earlier" : "Day earlier" }, acts, "‹").addEventListener("click", () => shift(r, -1));

@@ -13,11 +13,13 @@ const d = new Date(), TODAY = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad
 const TASK_RE = /^[-*+] \[ \] (.*)$/;
 const dated = l => /[⏳📅]\s*\d{4}-\d{2}-\d{2}/u.test(l);
 const clean = l => l.replace(TASK_RE, "$1").replace(/\s*➕ \d{4}-\d{2}-\d{2}/u, "").replace(/\[[\w-]+::[^\]]*\]/g, "").replace(/\s+/g, " ").trim();
+const PROPS = app.plugins.plugins["ex3c-agenda"]?.props; // the small pickers behind a task's values
 const file = app.vault.getAbstractFileByPath(PATH);
 const root = dv.container.createEl("div", { cls: "trg" });
 root.createEl("style", { text: `.trg { font-size: 13px; } .trg h4 { margin: 0 0 4px; } .trg-sub { color: var(--text-muted); font-size: 12px; margin: 4px 0 0; }
 .trg-row { display: flex; gap: 6px; align-items: center; padding: 4px 0; border-top: 1px solid var(--background-modifier-border); flex-wrap: wrap; }
-.trg-row .t { flex: 1 1 200px; min-width: 0; cursor: pointer; } .trg button { font-size: 12px; padding: 1px 9px; height: auto; }` });
+.trg-row .t { flex: 1 1 200px; min-width: 0; } .trg-row .t > :first-child { cursor: pointer; } .trg button { font-size: 12px; padding: 1px 9px; height: auto; }
+.is-phone .trg-row .t { flex-basis: 100%; } .is-phone .trg button { padding: 6px 14px; }` });
 if (!file) { root.createEl("p", { cls: "trg-sub", text: `${PATH} not found.` }); return; }
 const L = (await app.vault.read(file)).split("\n");
 const section = name => { const s = L.findIndex(l => new RegExp(`^##\\s+${name}\\s*$`, "i").test(l)); if (s < 0) return []; let e = L.findIndex((l, i) => i > s && /^#{1,6}\s/.test(l)); if (e < 0) e = L.length; return L.slice(s + 1, e).map((l, k) => ({ l, i: s + 1 + k })).filter(x => TASK_RE.test(x.l)); };
@@ -43,8 +45,16 @@ function moveTo(A, i, heading) {
 root.createEl("h4", { text: waiting.length ? `Inbox (${waiting.length})` : "Inbox: nothing to sort" });
 for (const x of waiting) {
   const row = root.createEl("div", { cls: "trg-row" });
-  const t = row.createEl("span", { cls: "t", text: clean(x.l) });
-  t.addEventListener("click", () => app.workspace.openLinkText(PATH, "", false, { eState: { line: x.i } }));
+  const t = row.createEl("span", { cls: "t" });
+  // what the line already says (a length, a shop, an area) as chips you can click, and + for the rest
+  const name = () => {
+    t.empty();
+    t.createEl("span", { text: PROPS?.title(x.l) ?? clean(x.l), attr: { style: "margin-right:6px" } }).addEventListener("click", () => app.workspace.openLinkText(PATH, "", false, { eState: { line: x.i } }));
+    if (!PROPS) return;
+    const target = () => ({ path: PATH, line: x.i, raw: x.l, changed: (line, at) => { x.l = line; x.i = at; name(); } }), box = t.createEl("span", { cls: "ex3c-chips" });
+    PROPS.chips(box, target); PROPS.plus(box, target);
+  };
+  name();
   row.createEl("button", { text: "Today", cls: "mod-cta", attr: { title: "Plan it for today (⏳)" } }).addEventListener("click", () => change(x.l, (A, i) => { A[i] = addDate(A[i]); return A; }));
   row.createEl("button", { text: "Soon", attr: { title: "Move it to ## Soon with 🔼 medium: plan it within a month" } }).addEventListener("click", () => change(x.l, (A, i) => { A[i] = addMedium(A[i]); return moveTo(A, i, "Soon"); }));
   row.createEl("button", { text: "Eventually", attr: { title: "Move it to ## Eventually: no time frame, out of the planner" } }).addEventListener("click", () => change(x.l, (A, i) => moveTo(A, i, "Eventually")));
