@@ -1967,6 +1967,7 @@ body:is(.is-native-sheet, .is-sidebar-web-view) .modal.ex3c-sheet { margin-botto
 
 /* on touch the values and the + on a task are big enough to hit */
 .is-mobile .ex3c-prop:is(.pln-chip, .ex3c-chip) { display: inline-block; font-size: 12px; line-height: 26px; padding: 0 9px; border-radius: 14px; }
+.is-mobile .ex3c-prop.pln-chip { margin: 1px 4px 1px 0; }
 .is-mobile .ex3c-plus { width: 30px; height: 28px; --icon-size: 16px; }
 .is-phone a + .ex3c-chips { margin: 3px 0 0; }
 .is-phone .ex3c-chips { gap: 4px; }
