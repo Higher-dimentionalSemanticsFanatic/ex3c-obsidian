@@ -2,11 +2,11 @@
 // Usage: await dv.view("Meta/views/project-steps", { files: ["path.md"], section: "Tasks" })
 // Numbers each task by its place in the outline (1, 1.1, 1.2, 2 ...) and marks the next step:
 // the first open task, top to bottom, that has no open subtasks of its own. A parent with
-// [mode:: parallel] makes all of its open steps next at once. [est::] estimates add up per step and project.
+// [mode:: parallel] makes all of its open steps next at once. [est::] durations add up per step and project.
 // Areas: a task's #<area> tag, otherwise its note's area property (the area list is the app's Areas).
 // With allProjects (the EX3C Agenda Project steps widget) you pick projects at the top and each shows as Gantt charts
 // (one per heading that holds tasks) or as the numbered steps list. Bars use 🛫 start, ⏳ scheduled and 📅 due;
-// steps without dates are drawn dashed, in outline order, from their estimates. Dragging a bar writes real dates.
+// steps without dates are drawn dashed, in outline order, from their durations. Dragging a bar writes real dates.
 // the app's Size setting zooms the page: pointer moves arrive zoomed, bar positions are not
 const ZM = () => dv.container.currentCSSZoom || 1;
 const AREA = input?.area || null;
@@ -25,7 +25,7 @@ if (input?.allProjects && !files.length) dv.paragraph(AREA ? `No ${AREA} project
 const section = input?.section;
 const CUR = input?.currency ?? "EUR";
 const money = n => n.toLocaleString(undefined, { style: "currency", currency: CUR });
-// Time estimates: [est:: 45m], [est:: 1h 30m], [est:: 1.5h], or a plain number of minutes.
+// Durations: [est:: 45m], [est:: 1h 30m], [est:: 1.5h], or a plain number of minutes.
 const parseEst = s => { const v = String(s ?? "").trim().toLowerCase().replace(",", "."); if (/^\d+(\.\d+)?$/.test(v)) return parseFloat(v); let m = 0, hit = false; for (const x of v.matchAll(/(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours|m|min|mins|minute|minutes)(?![a-z])/g)) { hit = true; m += parseFloat(x[1]) * (x[2].startsWith("h") ? 60 : 1); } return hit ? m : null; };
 const fmtEst = min => { const h = Math.floor(min / 60), m = Math.round(min - h * 60); return [h ? `${h}h` : "", m ? `${m}m` : ""].filter(Boolean).join(" ") || "0m"; };
 // ---- shared task writing (Dataview views cannot import each other, so this block is repeated) ----
@@ -149,7 +149,7 @@ function project(path, host = dv.container) {
       ...rows.filter(r => !done(r) && !r.kids.some(k => !done(k)) && /[🔺⏫]/u.test(r.raw))])].filter(r => !blocked(r));
     const spend = rows.filter(r => !done(r)).reduce((s, r) => { const f = parseFields(r.raw); return s + (num(f.price) ?? 0) * (num(f.qty) ?? 1); }, 0);
     const count = rows.filter(done).length;
-    // Time left: a task's own estimate while it is open, plus everything still open under it.
+    // Time left: a task's own duration while it is open, plus everything still open under it.
     const own = r => parseEst(parseFields(r.raw).est) ?? 0;
     const left = r => (done(r) ? 0 : own(r)) + r.kids.reduce((s, k) => s + left(k), 0);
     const timeLeft = rows.filter(r => r.depth === 0).reduce((s, r) => s + left(r), 0);
@@ -157,7 +157,7 @@ function project(path, host = dv.container) {
     const head = box.createEl("div", { attr: { style: "display:flex;justify-content:space-between;align-items:baseline;gap:1em;flex-wrap:wrap" } });
     const a = head.createEl("h4", { attr: { style: "margin:0" } }).createEl("a", { text: page.file.name, cls: "internal-link" });
     a.addEventListener("click", () => app.workspace.openLinkText(path, "", false));
-    head.createEl("span", { text: `${count} of ${rows.length} done${timeLeft ? ` · ${fmtEst(timeLeft)} left` : ""}${timeLeft && unestimated ? ` (${unestimated} step${unestimated === 1 ? "" : "s"} without estimate)` : ""}${spend ? ` · ${money(spend)} still to buy` : ""}`, attr: { style: "color:var(--text-muted);font-size:0.9em" } });
+    head.createEl("span", { text: `${count} of ${rows.length} done${timeLeft ? ` · ${fmtEst(timeLeft)} left` : ""}${timeLeft && unestimated ? ` (${unestimated} step${unestimated === 1 ? "" : "s"} without a duration)` : ""}${spend ? ` · ${money(spend)} still to buy` : ""}`, attr: { style: "color:var(--text-muted);font-size:0.9em" } });
     const bar = box.createEl("div", { attr: { style: "height:4px;background:var(--background-modifier-border);border-radius:2px;margin:0.4em 0 0.6em" } });
     bar.createEl("div", { attr: { style: `height:4px;width:${rows.length ? (100 * count / rows.length) : 0}%;background:var(--interactive-accent);border-radius:2px` } });
     box.createEl("div", { text: nexts.length ? `Next: ${nexts.map(n => `${n.num}  ${clean(n.raw)}${own(n) ? ` (${fmtEst(own(n))})` : ""}`).join("  ·  ")}` : "All steps done.", attr: { style: "font-weight:600;margin-bottom:0.4em" } });
@@ -183,8 +183,8 @@ function project(path, host = dv.container) {
       const price = num(f.price), qty = num(f.qty) ?? 1;
       const mins = r.kids.length ? left(r) : own(r);
       const T = propsOf(r, draw);
-      if (mins && (r.kids.length || !PROPS)) right.createEl("span", { text: r.kids.length ? `${fmtEst(mins)} left` : fmtEst(mins), attr: { title: r.kids.length ? "Estimated time still open in this step" : "Estimate", style: `color:var(--text-muted);font-size:0.85em;white-space:nowrap;${r.kids.length ? "font-style:italic;" : ""}` } });
-      // what is set on the step: day, due, length, priority, price, shop and the rest, each opening its own picker
+      if (mins && (r.kids.length || !PROPS)) right.createEl("span", { text: r.kids.length ? `${fmtEst(mins)} left` : fmtEst(mins), attr: { title: r.kids.length ? "Time still open in this step" : "Duration", style: `color:var(--text-muted);font-size:0.85em;white-space:nowrap;${r.kids.length ? "font-style:italic;" : ""}` } });
+      // what is set on the step: day, due, duration, priority, price, shop and the rest, each opening its own picker
       if (PROPS) PROPS.chips(right, T, { skip: ["project", "deps", ...(r.kids.length ? ["est"] : [])] });
       else if (price !== undefined) right.createEl("span", { text: qty !== 1 ? `${qty} × ${money(price)}` : money(price), attr: { style: "color:var(--text-muted);font-size:0.85em;white-space:nowrap" } });
       const wf = waitsFor(r);
@@ -208,7 +208,7 @@ const addDays = (s, n) => iso(new Date(asDate(s).getTime() + n * DAY));
 const diffDays = (a, b) => Math.round((asDate(b) - asDate(a)) / DAY);
 const TODAY = iso(new Date());
 const dmy = s => `${s.slice(8, 10)}-${s.slice(5, 7)}-${s.slice(0, 4)}`;
-// a step's estimate becomes days at this many hours of work per day: the planner's Hours per day (config note)
+// a step's duration becomes days at this many hours of work per day: the planner's Hours per day (config note)
 const HOURS_PER_DAY = input?.hoursPerDay ?? (Number(dv.page("Meta/EX3C Agenda Config.md")?.planner_hours_per_day) || 4);
 const BUFFER = Number(dv.page("Meta/EX3C Agenda Config.md")?.planner_buffer ?? 25) || 0; // the planner's Buffer %
 const ZOOM = { day: 26, week: 10, month: 3.5 }; // px per day
@@ -254,10 +254,10 @@ async function writeLine(r, fn) {
 // ---------- shared by both charts: done steps, parents, folding (option C, 25-10-2026) ----------
 // Done and cancelled steps leave the projection: they are drawn where they happened (left of today) or listed as
 // "✓ date", never in a future slot. A parent is a band (top level, with its area colour on the left edge) and a
-// bracket spanning its open steps, filled to the share done by estimate; ▾/▸ folds it. Steps without an estimate
+// bracket spanning its open steps, filled to the share done by duration; ▾/▸ folds it. Steps without a duration
 // say so as text instead of a dashed guess.
 const isCancelled = r => /^\s*[-*+] \[-\]/.test(r.raw);
-// the default estimate (planner ⚙, default_estimate in the config note): a step without [est::] counts this much, drawn dashed
+// the default duration (planner ⚙, default_estimate in the config note): a step without [est::] counts this much, drawn dashed
 const DEFAULT_EST = parseEst(dv.page("Meta/EX3C Agenda Config.md")?.default_estimate) || 30;
 const isRecur = r => /🔁/u.test(r.raw);
 const TIME_RANGE = /^\s*[-*+] \[.\] (\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\s/;
@@ -344,7 +344,7 @@ function bracket(plot, r, top, x0, x1, ticks) {
   return b;
 }
 const noEstimate = (plot, r, top, x, path) => {
-  const n = plot.createEl("div", { cls: "pg-noest", text: "no estimate · add one", attr: { style: `top:${top + 5}px;left:${x}px`, title: "Add [est:: 1h] to the step; it is not drawn until then. Click to open it." } });
+  const n = plot.createEl("div", { cls: "pg-noest", text: "no duration · add one", attr: { style: `top:${top + 5}px;left:${x}px`, title: "Add [est:: 1h] to the step; it is not drawn until then. Click to open it." } });
   n.addEventListener("click", () => app.workspace.openLinkText(path, "", false, { eState: { line: r.line } }));
 };
 
@@ -461,7 +461,7 @@ function gantt(host, path, heading, rows, showHeading) {
     const late = r.e < TODAY, past = !late && pdue && r.e > pdue;
     const bar = plot.createEl("div", { cls: `pg-bar${r.inferred ? " is-inferred" : ""}${late ? " is-late" : ""}${past ? " is-pastdue" : ""}${r.blockedBy?.length ? " is-blocked" : ""}`,
       attr: { "data-key": `${r.line}`, style: `top:${top + 5}px;left:${x(r.s)}px;width:${Math.max(PX, (diffDays(r.s, r.e) + 1) * PX)}px;height:16px` } });
-    bar.title = `${clean(r.raw)}\n${dmy(r.s)} to ${dmy(r.e)}${r.blockedBy?.length ? `\n⛔ Blocked: waits for ${r.blockedBy.join(", ")}` : ""}${r.inferred ? " (not planned yet: placed in outline order from its estimate)" : ""}${late ? "\nOverdue" : ""}${past ? `\nEnds after the project deadline (${dmy(pdue)})` : ""}`;
+    bar.title = `${clean(r.raw)}\n${dmy(r.s)} to ${dmy(r.e)}${r.blockedBy?.length ? `\n⛔ Blocked: waits for ${r.blockedBy.join(", ")}` : ""}${r.inferred ? " (not planned yet: placed in outline order from its duration)" : ""}${late ? "\nOverdue" : ""}${past ? `\nEnds after the project deadline (${dmy(pdue)})` : ""}`;
     if (r.due && r.due > r.e) plot.createEl("div", { cls: "pg-due", text: "⚑", attr: { style: `top:${top + 3}px;left:${x(r.due)}px`, title: `Due ${dmy(r.due)}` } });
     const grip = bar.createEl("div", { cls: "pg-grip", attr: { title: "Drag to change the end date" } });
     linkHandle(bar, r, plot);
@@ -477,7 +477,7 @@ function gantt(host, path, heading, rows, showHeading) {
 // ---------- Sequence mode: no calendar ----------
 // The x axis is hours of work still to do, not dates: open steps follow the outline one after another
 // ([mode:: parallel] side by side, ⛔ waits for the step with that 🆔), each as long as its [est::]. Done work is
-// not on the axis; a step without an estimate takes no room and says so.
+// not on the axis; a step without a duration takes no room and says so.
 const SEQ_ZOOM = { day: 40, week: 14, month: 5 }; // px per hour of work
 function projectHasDates(path) {
   const page = dv.page(path);
@@ -548,9 +548,9 @@ function seqGantt(host, path, heading, rows, showHeading) {
     if (r.noEst) { noEstimate(plot, r, top, r.h0 * PXH, path); return; }
     const len = r.h1 - r.h0;
     const bar = plot.createEl("div", { cls: `pg-bar${r.guess ? " is-inferred" : ""}${r.blockedBy?.length ? " is-blocked" : ""}`, attr: { "data-key": `${r.line}`, style: `top:${top + 5}px;left:${r.h0 * PXH}px;width:${Math.max(6, len * PXH)}px;height:16px` } });
-    bar.title = `${clean(r.raw)}\n${r.guess ? `No estimate yet: counted as the default ${fmtEst(DEFAULT_EST)} (dashed)` : `Estimate ${fmtEst(len)}`}\nDrag the right edge to ${r.guess ? "set" : "change"} the estimate`;
+    bar.title = `${clean(r.raw)}\n${r.guess ? `No duration yet: counted as the default ${fmtEst(DEFAULT_EST)} (dashed)` : `Duration ${fmtEst(len)}`}\nDrag the right edge to ${r.guess ? "set" : "change"} the duration`;
     bar.title += r.prev ? "\nDrag left onto the start of the step above to run side by side; drag right to run after it. Drag up or down to move it." : "\nDrag up or down to move it.";
-    const egrip = bar.createEl("div", { cls: "pg-grip", attr: { title: "Drag to change the estimate" } });
+    const egrip = bar.createEl("div", { cls: "pg-grip", attr: { title: "Drag to change the duration" } });
     dragEst(egrip, bar, r, PXH);
     linkHandle(bar, r, plot);
     dragRow(bar, r, vis, labels, ROW, "bar", PXH);
@@ -558,7 +558,7 @@ function seqGantt(host, path, heading, rows, showHeading) {
   const open = rows.filter(r => !r.kids.length && !r.done && !isRecur(r)), done = rows.filter(r => !r.kids.length && r.done && !isRecur(r));
   const pdue = projectDue(path);
   const left = open.reduce((s, r) => s + r.estUsed, 0), doneMin = done.reduce((s, r) => s + (r.est ?? r.took ?? 0), 0), noEst = open.filter(r => r.guess).length;
-  box.createEl("div", { cls: "pg-legend", attr: { style: "padding:2px 8px 4px" }, text: `Done ${fmtEst(doneMin)} · left ${fmtEst(left)}, about ${Math.max(1, Math.ceil(left / dayMin))} work day${Math.ceil(left / dayMin) === 1 ? "" : "s"} at ${HOURS_PER_DAY}h a day${noEst ? `; ${noEst} step${noEst === 1 ? "" : "s"} without an estimate counted at the default ${fmtEst(DEFAULT_EST)} (dashed)` : ""}.${pdue ? ` Project due ${dmy(pdue)}: ${(n => n < 0 ? `${-n} days over` : `${n} day${n === 1 ? "" : "s"} left${Math.ceil(left / dayMin) > n ? ", fewer than the work days needed" : ""}`)(diffDays(TODAY, pdue))}.` : ""}` });
+  box.createEl("div", { cls: "pg-legend", attr: { style: "padding:2px 8px 4px" }, text: `Done ${fmtEst(doneMin)} · left ${fmtEst(left)}, about ${Math.max(1, Math.ceil(left / dayMin))} work day${Math.ceil(left / dayMin) === 1 ? "" : "s"} at ${HOURS_PER_DAY}h a day${noEst ? `; ${noEst} step${noEst === 1 ? "" : "s"} without a duration counted at the default ${fmtEst(DEFAULT_EST)} (dashed)` : ""}.${pdue ? ` Project due ${dmy(pdue)}: ${(n => n < 0 ? `${-n} days over` : `${n} day${n === 1 ? "" : "s"} left${Math.ceil(left / dayMin) > n ? ", fewer than the work days needed" : ""}`)(diffDays(TODAY, pdue))}.` : ""}` });
   depArrows(plot, vis, r => (r.h0 !== undefined && !r.done && !r.noEst && !r.kids.length ? { x0: r.h0 * PXH, x1: r.h1 * PXH } : null), ROW);
   const sk = `seq:${path}#${heading}`;
   requestAnimationFrame(() => { scroller.scrollLeft = KEEP.scroll[sk] ?? 0; });
@@ -681,7 +681,7 @@ function dragEst(grip, bar, r, PXH) {
     const minutes = e => Math.max(15, Math.round((len0 + (e.clientX - d.x0) / ZM() / PXH) / 15) * 15);
     const move = e => {
       if (!d.active) { if (d.touch) { if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 8) end(null); return; } if (Math.abs(e.clientX - d.x0) < 4) return; begin(); }
-      d.min = minutes(e); bar.style.width = `${d.min * PXH}px`; bar.title = `Estimate ${fmtEst(d.min)}`;
+      d.min = minutes(e); bar.style.width = `${d.min * PXH}px`; bar.title = `Duration ${fmtEst(d.min)}`;
     };
     const end = async (e) => {
       clearTimeout(d.timer); document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); document.removeEventListener("pointercancel", cancel);
@@ -1126,7 +1126,7 @@ if (input?.allProjects && files.length) {
         rs = rs.filter(r => clean(r.raw) || r.kids.length); prep(rs);
         const ls = rs.filter(r => !r.kids.length && !isRecur(r)), open = ls.filter(r => !r.done);
         const est = open.reduce((t, r) => t + (r.est ?? 0), 0), noEst = open.filter(r => r.est === null).length, cost = open.reduce((t, r) => t + costOf(r), 0), blk = open.filter(r => r.blockedBy.length).length;
-        if (ls.length) head.createEl("span", { cls: "pg-sum", text: `${ls.length - open.length} of ${ls.length} done${est ? ` · ${fmtEst(est)} left` : ""}${noEst && est ? ` (+${noEst} without estimate)` : ""}${cost ? ` · ${money(cost)} to buy` : ""}${blk ? ` · ${blk} blocked` : ""}`, attr: { title: "Steps without sub-steps; repeats not counted. Time left is the open steps' [est::]; to buy is their price × qty. Nothing here is written into the note." } });
+        if (ls.length) head.createEl("span", { cls: "pg-sum", text: `${ls.length - open.length} of ${ls.length} done${est ? ` · ${fmtEst(est)} left` : ""}${noEst && est ? ` (+${noEst} without a duration)` : ""}${cost ? ` · ${money(cost)} to buy` : ""}${blk ? ` · ${blk} blocked` : ""}`, attr: { title: "Steps without sub-steps; repeats not counted. Time left is the open steps' [est::]; to buy is their price × qty. Nothing here is written into the note." } });
       }
       const view = ui.view[p] ?? "gantt";
       const seg2 = head.createEl("span", { cls: "pg-seg" });
@@ -1136,7 +1136,7 @@ if (input?.allProjects && files.length) {
       }
       if (view === "gantt") {
         const mode = timeModeOf(p);
-        const seg3 = head.createEl("span", { cls: "pg-seg", attr: { title: "Sequence: plan order and effort, no dates. Calendar: bars on real dates." } });
+        const seg3 = head.createEl("span", { cls: "pg-seg", attr: { title: "Sequence: plan order and duration, no dates. Calendar: bars on real dates." } });
         for (const [v, l] of [["sequence", "Sequence"], ["calendar", "Calendar"]]) {
           const b = seg3.createEl("span", { text: l, cls: mode === v ? "is-on" : "" });
           b.addEventListener("click", async () => { const f = app.vault.getAbstractFileByPath(p); if (f) await app.fileManager.processFrontMatter(f, fm => { fm.gantt_mode = v; }); ui.timeMode = { ...(ui.timeMode ?? {}), [p]: v }; saveUi(); redraw(); });
@@ -1145,7 +1145,7 @@ if (input?.allProjects && files.length) {
       if (view === "steps") project(p, sec);
       else {
         charts(p, sec);
-        if (timeModeOf(p) === "sequence") sec.createEl("div", { cls: "pg-legend", text: "Sequence: the hours of work still to do, in outline order (indent to nest, [mode:: parallel] side by side, ⛔ waits for a 🆔), each as long as its estimate. Done steps are off the axis (✓ with their date). [ ] bracket = a parent over its open steps, filled to the share done; ▸ folded. Drag a bar's right edge to change its estimate; drag a step (bar or ⋮⋮) up or down to move it; drag a bar left onto the start of the step above to run them side by side (∥, writes [with:: previous]). Bands are work days of " + HOURS_PER_DAY + "h. Switch to Calendar once you want dates." });
+        if (timeModeOf(p) === "sequence") sec.createEl("div", { cls: "pg-legend", text: "Sequence: the hours of work still to do, in outline order (indent to nest, [mode:: parallel] side by side, ⛔ waits for a 🆔), each as long as its duration. Done steps are off the axis (✓ with their date). [ ] bracket = a parent over its open steps, filled to the share done; ▸ folded. Drag a bar's right edge to change its duration; drag a step (bar or ⋮⋮) up or down to move it; drag a bar left onto the start of the step above to run them side by side (∥, writes [with:: previous]). Bands are work days of " + HOURS_PER_DAY + "h. Switch to Calendar once you want dates." });
         else sec.createEl("div", { cls: "pg-legend", text: `■ planned (🛫 ⏳ 📅) · dashed: not planned yet, placed in outline order at ${HOURS_PER_DAY}h a day plus ${BUFFER}% buffer · grey ✓: done, on its ✅ date · [ ] bracket: a parent over its open steps, filled to the share done · ▸ folded · red: overdue · ⚑ due date · red dashed line: the project's due date (orange outline: a step that ends after it). Dragging plans (⏳, or 🛫 and ⏳); it never moves a 📅 deadline, and asks whether the later steps and the steps waiting for it (⛔) move along. Hatched with ⛔: waits for an open step; thin lines: what waits for what. Drag the dot at a bar's end onto another bar to make that one wait for it (🆔 and ⛔); click a thin line or a ⛔ to remove a link. Each heading with tasks is its own chart.` });
       }
     }

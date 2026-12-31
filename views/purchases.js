@@ -76,7 +76,7 @@ function iconButton(parent, icon, label, onClick) {
 // Every cell is a control: EX3C AgendA's small pickers (plugin.props) write the value on the task's own line.
 const PROPS = app.plugins.plugins["ex3c-agenda"]?.props;
 const propsOf = r => () => ({ path: r.path, line: r.line, raw: r.raw, changed: (line, at) => { r.raw = line; r.line = at; controls(); draw(); } });
-const FIELD_NAME = { est: "Length", commute: "Commute", link: "Link", mode: "Order", with: "Beside" }, nameOf = k => FIELD_NAME[k] ?? k;
+const FIELD_NAME = { est: "Duration", commute: "Commute", link: "Link", mode: "Order", with: "Beside" }, nameOf = k => FIELD_NAME[k] ?? k;
 const FIELD_KEY = { est: "est", commute: "commute", link: "link", mode: "order", with: "order" }; // an extra column to its picker; the rest are own fields
 
 // Areas: a task's #<area> tag, otherwise its note's area property (the area list is the app's Areas).

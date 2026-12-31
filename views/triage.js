@@ -46,7 +46,7 @@ root.createEl("h4", { text: waiting.length ? `Inbox (${waiting.length})` : "Inbo
 for (const x of waiting) {
   const row = root.createEl("div", { cls: "trg-row" });
   const t = row.createEl("span", { cls: "t" });
-  // what the line already says (a length, a shop, an area) as chips you can click, and + for the rest
+  // what the line already says (a duration, a shop, an area) as chips you can click, and + for the rest
   const target = () => ({ path: PATH, line: x.i, raw: x.l, changed: (line, at) => { x.l = line; x.i = at; name(); } });
   const name = () => {
     t.empty();

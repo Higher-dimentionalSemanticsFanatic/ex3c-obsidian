@@ -1,5 +1,5 @@
 // Typed quick capture. Usage: await dv.view("Meta/views/capture")
-// Type a task the way you would say it; the words that mean a date, time, length, priority, project, person,
+// Type a task the way you would say it; the words that mean a date, time, duration, priority, project, person,
 // price or repeat become Obsidian Tasks fields, and the rest is the task text. A live preview shows the line
 // before it is written. Tasks go to 08 Tasks/Tasks.md under ## Inbox, or into a project note under ## Inline tasks.
 const INBOX = { path: "08 Tasks/Tasks.md", heading: "## Inbox" };
@@ -95,7 +95,7 @@ function parse(input) {
     else if (bare && !m[2] && hh >= 1 && hh <= 6) hh += 12; // "at 5" means 17:00
     return hh < 24 && mm < 60 ? hh * 60 + mm : null;
   };
-  // a length starting at toks[i]: [minutes, tokensUsed]. 30m, 1h, 1h30, 1.5h, 90min, "2 h", "45 min", "1 hour"
+  // a duration starting at toks[i]: [minutes, tokensUsed]. 30m, 1h, 1h30, 1.5h, 90min, "2 h", "45 min", "1 hour"
   const lenAt = i => {
     const w = low(i), m = w.match(/^(\d+(?:[.,]\d+)?)(?:h|hr|hrs|hours?)(?:(\d{1,2})m?)?$|^(\d+)(?:m|min|mins|minutes?)$/);
     if (m) return [m[3] ? Number(m[3]) : Math.round(parseFloat(m[1].replace(",", ".")) * 60 + Number(m[2] || 0)), 1];
@@ -170,7 +170,7 @@ function parse(input) {
       continue;
     }
     if (["until", "till"].includes(w) && out.start !== undefined && clockOf(n1, true) !== null) { out.end = clockOf(n1, true); i++; continue; }
-    // length: 30m, 1h30, "2 h", "45 min"; "1h 30m" adds up; "for 2 h" and "est 2h" too
+    // duration: 30m, 1h30, "2 h", "45 min"; "1h 30m" adds up; "for 2 h" and "est 2h" too
     const lk = ["for", "est", "takes"].includes(w) && lenAt(i + 1) ? 1 : 0;
     const ln = lenAt(i + lk);
     if (ln) { out.est = (wasLen ? out.est || 0 : 0) + ln[0]; i += lk + ln[1] - 1; lastLen = true; continue; }
@@ -339,7 +339,7 @@ const ROWS = [
   ["Deadline", ["due fri", "by 24-10", "deadline 1-11-2026"], "", [`📅 ${TOMORROW_ISO}`], "due"],
   ["Start", ["start mon", "from 24-10"], "hidden until then", [`🛫 ${TOMORROW_ISO}`], "start"],
   ["Time", ["14:00", "2pm", "9:30-11", "2-4pm", "at 14", "from 9 to 11"], "", ["10:00 - 11:00"], "at the start; today if no day"],
-  ["Length", ["30m", "1h30", "2 h", "45 min", "for 1 hour"], "", ["[est:: 30m]"], ""],
+  ["Duration", ["30m", "1h30", "2 h", "45 min", "for 1 hour"], "", ["[est:: 30m]"], ""],
   ["Priority", [["!", "!"], ["!!", "!!"], "!low", "prio high", "prio low"], "! high, !! urgent", ["🔺", "⏫", "🔼", "🔽", "⏬"], "urgent to lowest"],
   ["Price", ["12 eur", "price 12", "12.50", "12,50", "€12"], "price of one", [["[price:: 12]", "[price:: ]"]], ""],
   ["Quantity", ["x3", "qty 3", "3 pcs"], "", [["[qty:: 3]", "[qty:: ]"]], ""],
@@ -384,7 +384,7 @@ for (const [name, typed, typedNote, syntax, syntaxNote] of ROWS) {
   const t1 = h("td", {}, tr); codes(t1, typed); if (typedNote) h("span", { class: "qc-note" }, t1, ` ${typedNote}`);
   const t2 = h("td", {}, tr); codes(t2, syntax); if (syntaxNote) h("span", { class: "qc-note" }, t2, ` ${syntaxNote}`);
 }
-help.insertAdjacentHTML("beforeend", `<p>Words in "quotes" always stay text, for example <code>"Friday meeting notes"</code>. On their own, <code>1-3</code> and <code>sun</code> stay text; write <code>do 1-3</code> or <code>on sun</code> for a date. To change a task later, click the value you want to change (its date, length, price, shop), or the <b>+</b> beside the task for all its properties. That works in every list here and on the task line in a note.</p>`);
+help.insertAdjacentHTML("beforeend", `<p>Words in "quotes" always stay text, for example <code>"Friday meeting notes"</code>. On their own, <code>1-3</code> and <code>sun</code> stay text; write <code>do 1-3</code> or <code>on sun</code> for a date. To change a task later, click the value you want to change (its date, duration, price, shop), or the <b>+</b> beside the task for all its properties. That works in every list here and on the task line in a note.</p>`);
 const addedBox = h("div", {}, root);
 
 const linesOf = () => ta.value.split("\n").map(s => s.trim()).filter(Boolean);
@@ -400,7 +400,7 @@ function showPreview() {
     else if (p.date) chip("Do", dmy(p.date));
     if (p.start !== undefined) chip("Time", `${clock(p.start)} - ${clock(p.end)}`);
     if (p.due) chip("Due", dmy(p.due));
-    if (p.est) chip("Length", p.est >= 60 ? `${Math.floor(p.est / 60)}h${p.est % 60 ? ` ${p.est % 60}m` : ""}` : `${p.est}m`);
+    if (p.est) chip("Duration", p.est >= 60 ? `${Math.floor(p.est / 60)}h${p.est % 60 ? ` ${p.est % 60}m` : ""}` : `${p.est}m`);
     if (p.pri) chip("Priority", p.pri);
     if (p.project) chip("Project", p.project.name);
     if (p.person) chip("Person", p.person.name);
