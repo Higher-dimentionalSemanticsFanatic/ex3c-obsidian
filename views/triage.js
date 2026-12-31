@@ -47,14 +47,15 @@ for (const x of waiting) {
   const row = root.createEl("div", { cls: "trg-row" });
   const t = row.createEl("span", { cls: "t" });
   // what the line already says (a length, a shop, an area) as chips you can click, and + for the rest
+  const target = () => ({ path: PATH, line: x.i, raw: x.l, changed: (line, at) => { x.l = line; x.i = at; name(); } });
   const name = () => {
     t.empty();
     t.createEl("span", { text: PROPS?.title(x.l) ?? clean(x.l), attr: { style: "margin-right:6px" } }).addEventListener("click", () => app.workspace.openLinkText(PATH, "", false, { eState: { line: x.i } }));
     if (!PROPS) return;
-    const target = () => ({ path: PATH, line: x.i, raw: x.l, changed: (line, at) => { x.l = line; x.i = at; name(); } }), box = t.createEl("span", { cls: "ex3c-chips" });
+    const box = t.createEl("span", { cls: "ex3c-chips" });
     PROPS.chips(box, target); PROPS.plus(box, target);
   };
-  name();
+  name(); PROPS?.menu(row, target);
   row.createEl("button", { text: "Today", cls: "mod-cta", attr: { title: "Plan it for today (⏳)" } }).addEventListener("click", () => change(x.l, (A, i) => { A[i] = addDate(A[i]); return A; }));
   row.createEl("button", { text: "Soon", attr: { title: "Move it to ## Soon with 🔼 medium: plan it within a month" } }).addEventListener("click", () => change(x.l, (A, i) => { A[i] = addMedium(A[i]); return moveTo(A, i, "Soon"); }));
   row.createEl("button", { text: "Eventually", attr: { title: "Move it to ## Eventually: no time frame, out of the planner" } }).addEventListener("click", () => change(x.l, (A, i) => moveTo(A, i, "Eventually")));

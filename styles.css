@@ -1971,10 +1971,14 @@ body:is(.is-native-sheet, .is-sidebar-web-view) .modal.ex3c-sheet { margin-botto
 .is-phone a + .ex3c-chips { margin: 3px 0 0; }
 .is-phone .ex3c-chips { gap: 4px; }
 
+.is-mobile .ex3c-hold { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; } /* holding a task opens its list */
+.is-phone td > .ex3c-chips .ex3c-chip { display: none; } /* a phone's Purchases: the + has them all, the table stays a table */
+
 /* a task line in a note */
 .cm-line .ex3c-tp { cursor: pointer; border-radius: 3px; }
+:is(.cm-line .ex3c-tp:is([data-tp="do"], [data-tp="due"], [data-tp="start"], [data-tp="time"]), .plugin-tasks-list-item :is(.task-scheduled, .task-due, .task-start)) { white-space: nowrap; } /* a date stays in one piece, also under a thumb */
 @media (hover: hover) { .cm-line .ex3c-tp:hover, .cm-line .ex3c-tp .dataview.inline-field:hover { background-color: var(--background-modifier-hover); box-shadow: 0 0 0 1px var(--background-modifier-border-hover); } }
 .ex3c-plus.is-line { margin-left: 6px; width: 20px; height: 20px; vertical-align: text-bottom; }
 .is-mobile .cm-line:not(.cm-active) .ex3c-plus.is-line { display: none; }
-.is-mobile .ex3c-plus.is-line { width: 32px; height: 28px; }
+.is-mobile .ex3c-plus.is-line { width: 32px; height: 28px; margin: -4px 0 -4px 2px; vertical-align: middle; } /* no taller than the text line */
 @media print { .ex3c-plus { display: none; } }
