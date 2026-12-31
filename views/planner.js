@@ -611,7 +611,7 @@ function taskMenu(ev, r) {
     if (m.sched !== TODAY) items.push({ title: "Do today", icon: "calendar-check", run: () => schedule(r, TODAY) });
     if (m.sched !== TOMORROW) items.push({ title: "Do tomorrow", icon: "calendar-plus", run: () => schedule(r, TOMORROW) });
     if (m.start !== null) items.push({ title: "Remove the time", icon: "clock", run: () => unTime(r) });
-    if (m.sched) items.push({ title: "Take off the plan", icon: "calendar-x", run: () => schedule(r, null) });
+    if (m.sched) items.push({ title: "Unschedule", icon: "calendar-x", run: () => schedule(r, null) });
   }
   if (!m.event) items.push({ title: m.done ? "Mark as not done" : "Mark as done", icon: "check-square", run: () => toggle(r) });
   EX3C.showMenu(ev, [...items, "-", { title: "Open in its note", icon: "file-text", run: () => openAt(r) }]);
@@ -1588,7 +1588,7 @@ function item(parent, r, { day, showSched } = {}) {
   if (!m.spread && m.sched && spanDays(m.est) > 1) h("span", { title: `Longer than your ${state.capacity} hours a day: spread it over ${spanDays(m.est)} days from ${dayLabel(m.sched)}` }, acts, "⇉").addEventListener("click", () => schedule(r, m.sched));
   h("span", { title: m.spread ? "All its days one day earlier" : "Day earlier" }, acts, "‹").addEventListener("click", () => shift(r, -1));
   h("span", { title: m.spread ? "All its days one day later" : "Day later" }, acts, "›").addEventListener("click", () => shift(r, 1));
-  h("span", { title: "Take off the plan" }, acts, "✕").addEventListener("click", () => schedule(r, null));
+  h("span", { title: "Unschedule" }, acts, "✕").addEventListener("click", () => schedule(r, null));
 }
 
 render();
