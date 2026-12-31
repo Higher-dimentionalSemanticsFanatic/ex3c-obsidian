@@ -413,7 +413,7 @@ h("style", {}, root, `
   .pln-table, .pln-table tbody { display: block; }
   .pln-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 4px 0; border-top: 1px solid var(--background-modifier-border); }
   .pln-table td { border-top: none; padding: 0; }
-  .pln-table td.pln-c-text { flex: 1 1 0; min-width: 0; }
+  .pln-table td.pln-c-text { flex: 1 1 9em; min-width: 0; } /* the values go to the next line before a name breaks into single words */
   .pln-table td.pln-c-act { flex-basis: 100%; display: flex; justify-content: flex-end; align-items: center; gap: 3px; }
   .pln-table td.pln-c-act > * { margin-left: 0 !important; }
   .pln-table tr.is-suggested { background: color-mix(in srgb, var(--interactive-accent) 14%, transparent); }
