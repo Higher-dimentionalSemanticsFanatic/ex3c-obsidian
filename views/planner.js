@@ -2,12 +2,12 @@
 // Long list: the next step of every project (indentation and [mode:: parallel] decide what is next) plus
 // loose tasks. Short list: one click puts a task on a day by writing ⏳ YYYY-MM-DD on its line, the same
 // scheduled date the Tasks plugin and the daily note's Today section already use. Each day shows its
-// estimated time ([est::]) plus a buffer against your capacity. The timeline shows one day as hours: drag tasks onto
+// duration ([est::]) plus a buffer against your capacity. The timeline shows one day as hours: drag tasks onto
 // it to write a Day Planner time range (- [ ] 10:00 - 11:30 Task ⏳ date), drag blocks to move or resize them.
 const SCOPE = input?.folders ?? [""];
 const EXCL = ["Templates/", "scripts/", "wiki/", ".trash/"];
 const KEY = "compass-proto-planner";
-let GUESS = 30; // the default estimate: minutes counted for a task without [est::], shown as ~30m (set in ⚙; the project steps chart uses the same)
+let GUESS = 30; // the default duration: minutes counted for a task without [est::], shown as ~30m (set in ⚙; the project steps chart uses the same)
 const SOON = 3; // a due date this many days away (or less) counts as urgent, here and in Needs attention
 // Sample notes (tagged example) are left out unless a note passes samples: true.
 const SAMPLES = input?.samples ?? false;
@@ -107,7 +107,7 @@ async function saveSetting(k, v) {
   if (f) await app.fileManager.processFrontMatter(f, fm => { fm[CFG_KEYS[k]] = v; });
 }
 
-// ---------- dates and estimates ----------
+// ---------- dates and durations ----------
 const pad = n => String(n).padStart(2, "0");
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
@@ -249,7 +249,7 @@ function errands(list) {
   for (const r of multi) { const s = meta(r.raw).shops, best = s.reduce((b, x) => ((trips.get(x)?.length ?? 0) > (trips.get(b)?.length ?? 0) ? x : b), s[0]); (trips.get(best) ?? trips.set(best, []).get(best)).push(r); }
   return { trips, loose };
 }
-// A trip counts as one task of your default estimate, or its items' own estimates added up when that is more.
+// A trip counts as one task of your default duration, or its items' own durations added up when that is more.
 function errandMin(list) { return Math.max(GUESS, list.reduce((t, r) => t + (meta(r.raw).share ?? 0), 0)); }
 // Is the task on this day? A spread task is on every day from 🛫 to ⏳.
 const onDate = (m, date) => (m.spread ? m.start0 <= date && date <= m.sched : m.sched === date);
@@ -601,7 +601,7 @@ const toggle = r => act(r, "toggle", line => line.replace(/\[(.)\]/, (m, c) => (
 const edit = r => act(r, "edit");
 const openAt = r => { try { app.workspace.openLinkText(r.path, "", false, { eState: { line: r.line } }); } catch (e) { console.warn(e); } };
 // A task's menu: right-click it, or on a phone press and hold it and let go without moving (moving drags it).
-// Edit task is the Tasks plugin's dialog, where EX3C AgendA adds the fields (length, price, shop and the rest).
+// Edit task is the Tasks plugin's dialog, where EX3C AgendA adds the fields (duration, price, shop and the rest).
 // Properties… and a click on a value open EX3C AgendA's small pickers (plugin.props): one property, written on the task's line.
 const EX3C = app.plugins.plugins["ex3c-agenda"], PROPS = EX3C?.props;
 const propsOf = r => () => ({ path: r.path, line: r.line, raw: r.raw, plan: planLine, changed: (line, at, before) => UI.changed?.(r.path, before, line, at) });
@@ -628,7 +628,7 @@ function chips(parent, r, m, { showSched = false, noBlocked = false, showCost = 
   if (m.start !== null) P("time", h("span", { class: "pln-chip is-time", title: "Time block (set in Day Planner or by Put on the timeline)" }, parent, `${clock(m.start)} - ${clock(m.end)}`));
   if (m.event) { h("span", { class: "pln-chip", title: "Calendar event" }, parent, "event"); return; }
   const est = m.est;
-  P("est", h("span", { class: `pln-chip${est === null ? " is-guess" : ""}`, title: est === null ? `No estimate yet; planned as ${GUESS} minutes` : "Estimate" }, parent, est === null ? `~${GUESS}m` : fmtEst(est)));
+  P("est", h("span", { class: `pln-chip${est === null ? " is-guess" : ""}`, title: est === null ? `No duration yet; planned as ${GUESS} minutes` : "Duration" }, parent, est === null ? `~${GUESS}m` : fmtEst(est)));
   if (m.spread) P("do", h("span", { class: "pln-chip", title: `Spread over ${m.ndays} days (🛫 ${dayLabel(m.start0)} to ⏳ ${dayLabel(m.sched)}), ${fmtEst(m.share ?? 0)} a day` }, parent, `${m.ndays} days`));
   else if (!m.recur && est !== null && spanDays(est) > 1) P("est", h("span", { class: "pln-chip is-soon", title: m.sched ? `Longer than your ${state.capacity} hours a day but planned on one day: ⇉ spreads it over ${spanDays(est)} days` : `Longer than your ${state.capacity} hours a day: planning it spreads it over ${spanDays(est)} days` }, parent, m.sched ? "over a day" : `${spanDays(est)} days`));
   if (m.soon) { const l = soonLeft(m); P("do", h("span", { class: `pln-chip${l !== null && l < 0 ? " is-due" : " is-soon"}`, title: "In ## Soon: plan it within a month of capture" }, parent, l === null ? "soon" : l < 0 ? `soon, ${-l}d over` : `soon, ${l}d left`)); }
@@ -654,7 +654,7 @@ function minutes(list) {
   return { known, guessed, missing, total: known + guessed };
 }
 const withBuffer = min => min * (1 + (Number(state.buffer) || 0) / 100);
-// A task shows its own length; the buffer is added only to totals, and says so: "3h 8m + buffer = 4h".
+// A task shows its own duration; the buffer is added only to totals, and says so: "3h 8m + buffer = 4h".
 const plusBuffer = min => { const nb = x => fmtEst(x).replace(/ /g, "\u00a0"); return Number(state.buffer) && min ? `${nb(min)} + buffer = ${nb(withBuffer(min))}` : fmtEst(min); }; // no break inside "6h 59m"
 // a day's hours for tasks: its #tasks blocks in the Ideal Week, else your Hours per day
 const capMin = date => {
@@ -767,9 +767,9 @@ function render() {
     i.addEventListener("change", async () => { await saveSetting(key, Number(i.value) || 0); render(); });
   };
   numInput("Hours per day", "capacity", 0, 16, 0.5, "How many hours of task work fit in a day");
-  numInput("Buffer %", "buffer", 0, 200, 5, "Added to every estimate, because estimates run short");
+  numInput("Buffer %", "buffer", 0, 200, 5, "Added to the durations of a day, because tasks tend to take longer than planned");
   if (sbar) {
-    const dl = h("label", { title: "Counted for every task that has no [est::] yet, in the planner and in the project steps chart" }, sbar, "Default estimate ");
+    const dl = h("label", { title: "Counted for every task that has no duration ([est::]) yet, in the planner and in the project steps chart" }, sbar, "Default duration ");
     const di = h("input", { type: "text", value: state.defaultEst || "30m", placeholder: "30m", style: "width:4.5em" }, dl);
     di.addEventListener("change", async () => { if (/^\s*\d/.test(di.value)) await saveSetting("defaultEst", di.value.trim()); render(); });
   }
@@ -871,7 +871,7 @@ function render() {
     const mm = minutes(open), L = dayLoad(date), planned = withBuffer(L.all), cap = capMin(date);
     const capEl = h("div", { class: `pln-cap${planned > cap ? (date > TODAY ? " is-full" : " is-over") : planned > cap * 0.85 ? " is-full" : ""}`, title: "Planned time with buffer, against your hours per day" }, col);
     h("div", { style: `width:${cap ? Math.min(100, (100 * planned) / cap) : 0}%` }, capEl);
-    h("div", { class: "pln-sub" }, col, `${loadText(L, cap)}${mm.missing ? ` · ${mm.missing} without estimate` : ""}`);
+    h("div", { class: "pln-sub" }, col, `${loadText(L, cap)}${mm.missing ? ` · ${mm.missing} without a duration` : ""}`);
     for (const r of [...tasks].sort((a, b) => (meta(a.raw).start ?? 9999) - (meta(b.raw).start ?? 9999))) item(col, r, { day: date });
     birthdayMarks(col, date);
     const deadlines = ALL.filter(r => { const m = meta(r.raw); return m.due === date && !m.done && !onDate(m, date); });
@@ -1361,7 +1361,7 @@ function poolItem(parent, r, { day = null } = {}) {
   const it = h("div", { class: `pln-pi${picked === r.key ? " is-picked" : ""}${suggestion?.keys?.includes(r.key) ? " is-suggested" : ""}`, title: "Drag onto the hours, or tap it and then tap an hour", ...(AREA_COLORS[r.area] ? { style: `--blk:${AREA_COLORS[r.area]}` } : {}) }, parent);
   h("span", { class: "pln-text" }, it, label(r.raw));
   const cs = h("span", { class: "pln-chips" }, it), P = (key, el) => asProp(key, el, r);
-  P("est", h("span", { class: `pln-chip${m.est === null ? " is-guess" : ""}`, title: m.spread ? `This day's share of the task` : m.est === null ? `No estimate yet; planned as ${GUESS} minutes` : "Estimate" }, cs, m.spread ? fmtEst(m.share ?? GUESS) : m.est === null ? `~${GUESS}m` : fmtEst(m.est)));
+  P("est", h("span", { class: `pln-chip${m.est === null ? " is-guess" : ""}`, title: m.spread ? `This day's share of the task` : m.est === null ? `No duration yet; planned as ${GUESS} minutes` : "Duration" }, cs, m.spread ? fmtEst(m.share ?? GUESS) : m.est === null ? `~${GUESS}m` : fmtEst(m.est)));
   if (m.spread && day) P("do", h("span", { class: "pln-chip", title: `Spread over ${m.ndays} days` }, cs, `${daysUntil(day) - daysUntil(m.start0) + 1}/${m.ndays}`));
   else if (!m.spread && !m.recur && spanDays(m.est) > 1) P("est", h("span", { class: "pln-chip is-soon", title: `${fmtEst(m.est)} is more than your ${state.capacity} hours a day: putting it on the hours spreads it over ${spanDays(m.est)} days, ${fmtEst(m.est / spanDays(m.est))} a day plus buffer` }, cs, `⇉ ${spanDays(m.est)} days`));
   if (m.recur) P("repeat", h("span", { class: "pln-chip", title: "Repeating task" }, cs, "🔁"));
@@ -1436,7 +1436,7 @@ function hourGrid(parent, day, g0, g1, timed, { labels = true } = {}) {
     h("span", {}, top, ` ${label(b.r.raw)}`);
     el.addEventListener("click", ev => { if (suppressClick || ev.target.closest("input, .pln-x, .pln-rs")) return; openAt(b.r); });
     if (m.event) { el.title = "Calendar event: re-import the calendar to change it"; continue; }
-    el.title = "Drag to move, drag the bottom edge to change the length, click to open";
+    el.title = "Drag to move, drag the bottom edge to make it longer or shorter, click to open";
     h("span", { class: "pln-x", title: "Remove the time (stays on this day)" }, el, "✕").addEventListener("click", ev => { ev.stopPropagation(); void unTime(b.r); });
     const rs = h("div", { class: "pln-rs" }, el);
     draggable(rs, b.r, "resize");
@@ -1476,7 +1476,7 @@ function timeline(root) {
   }
   const dp = h("button", { class: "pln-btn" }, tools, "Day Planner week ↗");
   dp.addEventListener("click", () => { if (!app.commands.executeCommandById("obsidian-day-planner:show-weekly-view")) notify("Turn on the Day Planner plugin for its week view."); });
-  h("span", { class: "pln-sub" }, tools, picked ? "Now tap an hour to put the chosen task there. Tap it again to cancel." : "Drag a task onto an hour (on a phone: press and hold, or tap it and then tap an hour). Drag a block to move it, its bottom edge to change its length, back to the list to remove its time, or onto a day above to move it there. Drag across empty hours to select a range and see what is in it.");
+  h("span", { class: "pln-sub" }, tools, picked ? "Now tap an hour to put the chosen task there. Tap it again to cancel." : "Drag a task onto an hour (on a phone: press and hold, or tap it and then tap an hour). Drag a block to move it, its bottom edge to make it longer or shorter, back to the list to remove its time, or onto a day above to move it there. Drag across empty hours to select a range and see what is in it.");
   if (noRoom.length) h("p", { class: "pln-sub", style: "color:var(--color-red);margin:0 0 6px" }, box, `${noRoom.length} task${noRoom.length === 1 ? " does" : "s do"} not fit before ${state.dayEnd}: drag ${noRoom.length === 1 ? "it" : "them"} onto another day in the week.`);
 
   selPanel(box, "above");
@@ -1525,7 +1525,7 @@ function weekView(box, hd) {
   const dp = h("button", { class: "pln-btn" }, tools, "Day Planner week ↗");
   dp.addEventListener("click", () => { if (!app.commands.executeCommandById("obsidian-day-planner:show-weekly-view")) notify("Turn on the Day Planner plugin for its week view."); });
   h("span", { class: "pln-sub" }, tools, picked ? "Now tap an hour in any day to put the chosen task there. Tap it again to cancel."
-    : "Drag a next step onto a day and an hour (on a phone: press and hold, or tap it and then tap an hour). A day's tasks without a time wait in the row under its date; drag them into the hours. Drag a block to another day or hour, its bottom edge to change its length, onto a day's row to take its time off, or back to the list. Tap a date to open that day. Drag across empty hours, over several days if you like, to select a range and see what is in it.");
+    : "Drag a next step onto a day and an hour (on a phone: press and hold, or tap it and then tap an hour). A day's tasks without a time wait in the row under its date; drag them into the hours. Drag a block to another day or hour, its bottom edge to make it longer or shorter, onto a day's row to take its time off, or back to the list. Tap a date to open that day. Drag across empty hours, over several days if you like, to select a range and see what is in it.");
 
   // the answer first: how full these days are, and which day is over
   const loads = days.map(d => { const own = dayLoad(d).all; return { d, own, m: withBuffer(own) }; });

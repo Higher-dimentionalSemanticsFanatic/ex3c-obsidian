@@ -142,7 +142,7 @@ function render() {
     el.addEventListener("dragover", e => { e.preventDefault(); el.addClass("is-over"); });
     el.addEventListener("dragleave", () => el.removeClass("is-over"));
     el.addEventListener("drop", e => { e.preventDefault(); el.removeClass("is-over"); const p = list.find(x => x.file.path === e.dataTransfer.getData("text/x-ex3c-project")); if (p && colOf(p) !== col.id) void setStatus(p, col.id); });
-    // sort: due date first (undated last, by name), by name, or by estimated time left
+    // sort: due date first (undated last, by name), by name, or by time left
     const leftOf = p => tasksOf(p, tagged).filter(t => !t.completed && t.status !== "-" && !(t.children ?? []).some(c => c.task)).reduce((m, t) => m + (parseEst(t.text.match(/\[est::\s*([^\]]*)\]/)?.[1]) ?? 0), 0);
     const by = PREF.sort ?? "due";
     if (by === "due") mine.sort((a, b) => (a.due ? String(a.due) : "9999") .localeCompare(b.due ? String(b.due) : "9999") || a.file.name.localeCompare(b.file.name));
@@ -153,7 +153,7 @@ function render() {
       const card = el.createEl("div", { cls: "pjb-card", attr: { draggable: "true" } });
       card.addEventListener("dragstart", e => { e.dataTransfer.setData("text/x-ex3c-project", p.file.path); e.dataTransfer.effectAllowed = "move"; });
       const t = card.createEl("strong", { text: p.file.name }); t.addEventListener("click", () => app.workspace.openLinkText(p.file.path, "", false));
-      // roll-up (computed, never written): steps done, estimated time and money still open, blocked steps
+      // roll-up (computed, never written): steps done, time and money still open, blocked steps
       const leaf = t => !(t.children ?? []).some(c => c.task), steps = ts.filter(leaf), openSteps = steps.filter(t => !t.completed && t.status !== "-");
       const f = (t, k) => t.text.match(new RegExp(`\\[${k}::\\s*([^\\]]*)\\]`))?.[1]?.trim();
       const left = openSteps.reduce((m, t) => m + (parseEst(f(t, "est")) ?? 0), 0), noEst = openSteps.filter(t => parseEst(f(t, "est")) === null).length;
@@ -161,7 +161,7 @@ function render() {
       const blocked = openSteps.filter(t => (t.text.match(/⛔ ([\w-]+(?:\s*,\s*[\w-]+)*)/u)?.[1] ?? "").split(/\s*,\s*/).some(id => id && OPEN_IDS.has(id))).length;
       const sub = card.createEl("div", { cls: "pjb-sub", text: steps.length ? `${steps.length - openSteps.length} of ${steps.length} done` : "No tasks yet" });
       const roll = [left ? `${fmtEst(left)} left` : "", cost ? `${money(cost)} to buy` : "", blocked ? `⛔ ${blocked} blocked` : ""].filter(Boolean);
-      const rollEl = roll.length ? card.createEl("div", { cls: "pjb-roll", text: roll.join(" · "), attr: { title: `Computed from the open steps, never written into the note. Time left: their [est::]${noEst ? ` (${noEst} without an estimate are not counted)` : ""}. To buy: price × qty. Blocked: waiting for an open ⛔ task.` } }) : null;
+      const rollEl = roll.length ? card.createEl("div", { cls: "pjb-roll", text: roll.join(" · "), attr: { title: `Computed from the open steps, never written into the note. Time left: their [est::]${noEst ? ` (${noEst} without a duration are not counted)` : ""}. To buy: price × qty. Blocked: waiting for an open ⛔ task.` } }) : null;
       if (p.area && !AREA) sub.createEl("span", { cls: "pjb-chip", text: String(p.area) });
       if (p.due) sub.appendText(` · due ${dmy(p.due)}`);
       if (steps.length) card.createEl("div", { cls: "pjb-bar" }).createEl("div", { attr: { style: `width:${100 * (steps.length - openSteps.length) / steps.length}%` } });
