@@ -42,7 +42,7 @@ function moveTo(A, i, heading) {
   if (at + 1 < A.length && /^#{1,6}\s/.test(A[at + 1])) A.splice(at + 1, 0, "");
   return A;
 }
-root.createEl("h4", { text: waiting.length ? `Inbox (${waiting.length})` : "Inbox: nothing to sort" });
+root.createEl("h4", { text: waiting.length ? `Inbox (${waiting.length})` : "Inbox (empty)" });
 for (const x of waiting) {
   const row = root.createEl("div", { cls: "trg-row" });
   const t = row.createEl("span", { cls: "t" });

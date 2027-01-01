@@ -1,13 +1,13 @@
-// Study year. Usage: await dv.view("Meta/views/studyyear")
-// Top: the study year's terms and holidays (Edit changes them; they are saved as list lines in the study year note,
-// "10 Areas/Study/2026-2027 Study year.md") and where today falls ("Semester 1 · week 9 of 19").
+// Academic year. Usage: await dv.view("Meta/views/studyyear")
+// Top: the academic year's terms and holidays (Edit changes them; they are saved as list lines in its note,
+// "10 Areas/Study/2026-2027 Academic year.md", or "… Study year.md" from before 01-2027) and where today falls ("Semester 1 · week 9 of 19").
 // Below: one term week by week. A row per course in that term, a column per term week (holiday weeks marked), each
 // cell holding the course's open tasks planned (⏳) in that week, or due (📅) there when not planned, with the hours
 // against the course's hours-per-week. Drag a task to another week (on a phone: tap it, then tap a week) to plan it
-// there: that writes ⏳ (the same weekday in the new week), never 📅. "Not planned" takes ⏳ off again.
+// there: that writes ⏳ (the same weekday in the new week), never 📅. "Unscheduled" takes ⏳ off again.
 // Week maths and course term syncing live in the EX3C AgendA plugin (studyYears, studyTermWeeks, syncCourseTerms).
 const ex3c = app.plugins.plugins["ex3c-agenda"];
-if (!ex3c?.studyYears) { dv.paragraph("Turn on (or update) the EX3C AgendA plugin to show the study year."); return; }
+if (!ex3c?.studyYears) { dv.paragraph("Turn on (or update) the EX3C AgendA plugin to show the academic year."); return; }
 const STUDY_DIR = "10 Areas/Study";
 const pad = n => String(n).padStart(2, "0");
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -134,13 +134,14 @@ function problems(y) {
   return [...new Set(out)];
 }
 async function saveYear(y) {
-  const path = `${STUDY_DIR}/${y.label.trim()} Study year.md`;
+  const path = `${STUDY_DIR}/${y.label.trim()} Academic year.md`;
   let f = y.path ? app.vault.getAbstractFileByPath(y.path) : null;
-  if (!f && app.vault.getAbstractFileByPath(path)) { notify(`${path} already exists. Pick another name.`); return false; }
+  const taken = [path, path.replace(/ Academic year\.md$/, " Study year.md")].find(x => app.vault.getAbstractFileByPath(x)); // the second: its name before 01-2027
+  if (!f && taken) { notify(`${taken} already exists. Pick another name.`); return false; }
   y.terms.sort((a, b) => a.start.localeCompare(b.start)); y.breaks.sort((a, b) => a.start.localeCompare(b.start));
   if (!f) {
     if (!app.vault.getAbstractFileByPath(STUDY_DIR)) await app.vault.createFolder(STUDY_DIR);
-    f = await app.vault.create(path, `---\ntype: study-year\narea: study\ncount_breaks: ${y.countBreaks}\n---\nTerms and holidays of this study year. Change them on the Study tab (Study year, Edit); the lists below are what it saves. Courses with a matching term property take their term-start and term-end from here.\n\n${yearText(y)}`);
+    f = await app.vault.create(path, `---\ntype: study-year\narea: study\ncount_breaks: ${y.countBreaks}\n---\nTerms and holidays of this academic year. Change them on the Study tab (Academic year, Edit); the lists below are what it saves. Courses with a matching term property take their term-start and term-end from here.\n\n${yearText(y)}`);
   } else {
     await app.vault.process(f, data => {
       // replace the ## Terms and ## Holidays sections; the rest of the note stays as it is
@@ -159,7 +160,7 @@ async function saveYear(y) {
   }
   S.year = path; S.edit = null;
   const n = await ex3c.syncCourseTerms?.();
-  notify(`Study year saved${n ? `; ${n} course${n === 1 ? "" : "s"} took the new term dates` : ""}.`);
+  notify(`Academic year saved${n ? `; ${n} course${n === 1 ? "" : "s"} took the new term dates` : ""}.`);
   return true;
 }
 function editor(box) {
@@ -167,7 +168,7 @@ function editor(box) {
   const ed = box.createEl("div", { cls: "syw-edit" });
   const top = ed.createEl("div", { cls: "syw-bar" });
   top.createEl("span", { text: "Year" });
-  const nm = top.createEl("input", { type: "text", value: y.label, attr: { style: "width:120px", "aria-label": "Name of the study year" } });
+  const nm = top.createEl("input", { type: "text", value: y.label, attr: { style: "width:120px", "aria-label": "Name of the academic year" } });
   nm.addEventListener("input", () => { y.label = nm.value; });
   const cbL = top.createEl("label", { cls: "syw-sub" });
   const cb = cbL.createEl("input", { type: "checkbox" }); cb.checked = y.countBreaks;
@@ -235,12 +236,12 @@ function grid(box, year, term) {
     hint.appendText(" · ");
     const o = hint.createEl("a", { text: "open the task", attr: { style: "cursor:pointer" } });
     o.addEventListener("click", () => app.workspace.openLinkText(picked.path, "", false, { eState: { line: picked.line } }));
-  } else hint.setText("Each task sits in the week it is planned (⏳), or, dashed, in the week it is due (📅). Drag a task to another week, or tap it and then tap a week, to plan it there; the deadline stays.");
+  } else hint.setText("Each task sits in the week it is planned (⏳), or, dashed, in the week it is due (📅). Drag a task to another week, or tap it and then tap a week, to plan it there; the due date stays.");
   const scroll = box.createEl("div", { cls: "syw-scroll" });
   const table = scroll.createEl("table", { cls: "syw-grid" });
   const hr = table.createEl("tr");
   hr.createEl("th", { cls: "syw-name", text: term.name });
-  hr.createEl("th", { text: "Not planned" });
+  hr.createEl("th", { text: "Unscheduled" });
   const nowCol = weeks.findIndex(w => w.monday === mondayOf(TODAY));
   weeks.forEach((w, i) => {
     const th = hr.createEl("th", { cls: `${i === nowCol ? "is-now" : ""} ${w.brk ? "is-break" : ""}` });
@@ -251,7 +252,7 @@ function grid(box, year, term) {
   const move = async (x, monday) => {
     S.picked = null;
     const ok = await writeLine({ path: x.path, line: x.line, raw: x.raw }, l => planInWeek(l, monday));
-    if (ok && monday && x.due && addDays(monday, 6) > x.due && mondayOf(x.due) < monday) notify(`Planned after its deadline (${dmy(x.due)}).`);
+    if (ok && monday && x.due && addDays(monday, 6) > x.due && mondayOf(x.due) < monday) notify(`Scheduled after its due date (${dmy(x.due)}).`);
     if (!ok) draw();
   };
   for (const c of courses) {
@@ -314,22 +315,22 @@ function draw() {
   const now = ex3c.studyWeek(TODAY);
   if (S.edit) { editor(box); return; }
   if (!years.length) {
-    box.createEl("p", { cls: "syw-sub", text: "No study year yet. Set your terms and holidays once: week numbers, the week grid below and your courses' term dates follow them." });
-    box.createEl("button", { text: "Set up the study year", cls: "mod-cta" }).addEventListener("click", () => { S.edit = blankYear(); draw(); });
+    box.createEl("p", { cls: "syw-sub", text: "No academic year yet. Set your terms and holidays once: week numbers, the week grid below and your courses' term dates follow them." });
+    box.createEl("button", { text: "Set up the academic year", cls: "mod-cta" }).addEventListener("click", () => { S.edit = blankYear(); draw(); });
     return;
   }
   const year = years.find(y => y.path === S.year) ?? now?.year ?? years.find(y => (y.terms[y.terms.length - 1]?.end ?? "") >= TODAY) ?? years[years.length - 1];
   const head = box.createEl("div", { cls: "syw-head" });
   if (years.length > 1) {
-    const sel = head.createEl("select", { attr: { "aria-label": "Study year" } });
+    const sel = head.createEl("select", { attr: { "aria-label": "Academic year" } });
     for (const y of years) sel.createEl("option", { text: y.label, value: y.path }).selected = y.path === year.path;
     sel.addEventListener("change", () => { S.year = sel.value; S.term = null; S.picked = null; draw(); });
   } else head.createEl("span", { text: year.label, attr: { style: "font-weight:600" } });
-  head.createEl("span", { cls: "syw-now", text: now ? `Today: ${now.label}` : "Today is outside the study year" });
+  head.createEl("span", { cls: "syw-now", text: now ? `Today: ${now.label}` : "Today is outside the academic year" });
   head.createEl("button", { text: "Edit" }).addEventListener("click", () => { S.edit = JSON.parse(JSON.stringify({ path: year.path, label: year.label, countBreaks: year.countBreaks, terms: year.terms, breaks: year.breaks })); draw(); });
-  head.createEl("button", { text: "+ Next year", attr: { title: "A new study year with the same terms and holidays 52 weeks later, to adjust before saving" } }).addEventListener("click", () => { S.edit = nextYear(years[years.length - 1]); draw(); });
+  head.createEl("button", { text: "+ Next year", attr: { title: "A new academic year with the same terms and holidays 52 weeks later, to adjust before saving" } }).addEventListener("click", () => { S.edit = nextYear(years[years.length - 1]); draw(); });
   head.createEl("a", { text: "Open note", attr: { style: "cursor:pointer" } }).addEventListener("click", () => app.workspace.openLinkText(year.path, "", false));
-  if (!year.terms.length) { box.createEl("p", { cls: "syw-sub", text: "This study year has no terms yet. Press Edit to add them." }); return; }
+  if (!year.terms.length) { box.createEl("p", { cls: "syw-sub", text: "This academic year has no terms yet. Press Edit to add them." }); return; }
   const chips = box.createEl("div", { cls: "syw-chips" });
   const cur = year.terms.find(t => t.name === S.term) ?? (now?.year.path === year.path && now.term ? year.terms.find(t => t.name === now.term.name) : null) ?? year.terms.find(t => t.end >= TODAY) ?? year.terms[0];
   for (const t of year.terms) {

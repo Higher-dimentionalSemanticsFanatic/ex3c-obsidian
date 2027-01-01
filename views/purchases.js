@@ -76,7 +76,7 @@ function iconButton(parent, icon, label, onClick) {
 // Every cell is a control: EX3C AgendA's small pickers (plugin.props) write the value on the task's own line.
 const PROPS = app.plugins.plugins["ex3c-agenda"]?.props;
 const propsOf = r => () => ({ path: r.path, line: r.line, raw: r.raw, changed: (line, at) => { r.raw = line; r.line = at; controls(); draw(); } });
-const FIELD_NAME = { est: "Duration", commute: "Commute", link: "Link", mode: "Order", with: "Beside" }, nameOf = k => FIELD_NAME[k] ?? k;
+const FIELD_NAME = { est: "Duration", commute: "Commute", link: "Link", mode: "Order", with: "Parallel with" }, nameOf = k => FIELD_NAME[k] ?? k;
 const FIELD_KEY = { est: "est", commute: "commute", link: "link", mode: "order", with: "order" }; // an extra column to its picker; the rest are own fields
 
 // Areas: a task's #<area> tag, otherwise its note's area property (the area list is the app's Areas).
@@ -134,7 +134,7 @@ function controls() {
   sel("Sort by", "sort", [["total", "Total"], ["price", "Unit price"], ["qty", "Quantity"], ["shop", "Shop"], ["project", "Project"], ["item", "Item"], ...extras().map(k => [k, nameOf(k)])]);
   const dir = bar.createEl("button", { text: state.desc ? "High to low" : "Low to high" });
   dir.addEventListener("click", () => { state.desc = !state.desc; save(); controls(); draw(); });
-  sel("Group by", "group", [["shop", "Shop"], ["project", "Project"], ["none", "Nothing"]]);
+  sel("Group by", "group", [["shop", "Shop"], ["project", "Project"], ["none", "None"]]);
 }
 
 // A total row under a group (idea from Operon's table summaries): items, quantity, money and, when the tasks
@@ -169,7 +169,7 @@ function draw() {
     else if (state.group === "shop") { if (!e.i.shops.length) add("No shop", e); for (const s of e.i.shops) add(s, { ...e, here: s }); }
     else add(e.i[state.group] || `No ${state.group}`, e);
   }
-  const cols = ["", "Item", "Qty", "Unit", "Total", ...(state.group === "shop" ? [] : ["Shop"]), ...(state.group === "project" ? [] : ["Project"]), ...ex, ""];
+  const cols = ["", "Item", "Qty", "Unit price", "Total", ...(state.group === "shop" ? [] : ["Shop"]), ...(state.group === "project" ? [] : ["Project"]), ...ex, ""];
   // wide on a phone: the table scrolls sideways inside its card, the page does not
   const table = out.createEl("div", { attr: { style: "overflow-x:auto;max-width:100%" } }).createEl("table");
   const hr = table.createEl("thead").createEl("tr");
