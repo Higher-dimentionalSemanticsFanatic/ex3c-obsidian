@@ -1988,6 +1988,7 @@ body:is(.is-native-sheet, .is-sidebar-web-view) .modal.ex3c-sheet { margin-botto
 .life-os-home .life-os-nav-edit .life-os-nav-grip { width: 16px; cursor: grab; touch-action: none; }
 .life-os-home .life-os-nav-edit .life-os-nav-icon { width: 28px; margin-right: 4px; color: inherit; border: 1px dashed var(--background-modifier-border-hover); --icon-size: 16px; }
 .life-os-home .life-os-nav-edit.is-active .life-os-nav-icon { color: var(--life-os-accent); }
+.life-os-home .life-os-nav-edit .life-os-nav-act { cursor: pointer; } /* rename and delete only click; the rest of the row drags */
 .life-os-home .life-os-nav-edit button.life-os-nav-name { flex: 1; min-width: 0; height: 32px; padding: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font: inherit; color: inherit; background: transparent; border: 0; box-shadow: none; cursor: inherit; }
 .life-os-home .life-os-nav-input { flex: 1; min-width: 0; width: 100%; height: 30px; padding: 0 6px; font-size: .82rem; }
 .life-os-nav.is-sorting .life-os-nav-edit { transition: transform 120ms ease; }
