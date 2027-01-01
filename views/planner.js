@@ -774,10 +774,10 @@ function render() {
     di.addEventListener("change", async () => { if (/^\s*\d/.test(di.value)) await saveSetting("defaultEst", di.value.trim()); render(); });
   }
   if (sbar) {
-  const ds = h("label", { title: "The timeline starts here, and Auto-schedule never plans before it" }, sbar, "Day starts ");
+  const ds = h("label", { title: "The timeline starts here, and Auto-fill schedule never plans before it" }, sbar, "Day starts ");
   const dsi = h("input", { type: "text", value: state.dayStart || "07:00", placeholder: "HH:MM", pattern: "[0-2][0-9]:[0-5][0-9]", style: "width:4.5em" }, ds);
   dsi.addEventListener("change", async () => { if (parseClock(dsi.value) !== null) await saveSetting("dayStart", dsi.value.padStart(5, "0")); render(); });
-  const de = h("label", { title: "Suggest today and Auto-schedule never plan past this time" }, sbar, "Day ends ");
+  const de = h("label", { title: "Suggest today and Auto-fill schedule never plan past this time" }, sbar, "Day ends ");
   const dei = h("input", { type: "text", value: state.dayEnd || "21:00", placeholder: "HH:MM", pattern: "[0-2][0-9]:[0-5][0-9]", style: "width:4.5em" }, de);
   dei.addEventListener("change", async () => { if (parseClock(dei.value) !== null) await saveSetting("dayEnd", dei.value.padStart(5, "0")); render(); });
   h("span", { class: "pln-sub" }, sbar, "Saved in Meta/EX3C Agenda Config.md, so every device plans with the same hours.");
@@ -1232,7 +1232,7 @@ function selStats(s) {
   return out;
 }
 const eur = n => n.toLocaleString(undefined, { style: "currency", currency: "EUR" });
-// Auto-schedule in a selection: each day's tasks without a time, then next steps, go into the free time inside it, most urgent
+// Auto-fill schedule in a selection: each day's tasks without a time, then next steps, go into the free time inside it, most urgent
 // first. Today never before now. A task longer than a day is left out (it would spread past the selection).
 function selFill(s) {
   const nowMin = NOW.getHours() * 60 + NOW.getMinutes(), used = new Set(), fits = [];
@@ -1290,7 +1290,7 @@ function selPanel(box, where) {
   const tools = h("div", { class: "pln-bar", style: "margin:6px 0 0" }, p);
   const fits = selFill(sel);
   if (fits.length) {
-    h("button", { class: "pln-btn mod-cta", title: "Puts tasks into the free time of the selection: each day's tasks without a time first, then next steps, most urgent first" }, tools, `Auto-schedule (${fits.length})`)
+    h("button", { class: "pln-btn mod-cta", title: "Puts tasks into the free time of the selection: each day's tasks without a time first, then next steps, most urgent first" }, tools, `Auto-fill schedule (${fits.length})`)
       .addEventListener("click", () => void bulk(fits.map(f => f.r), `Put ${fits.length} task${fits.length === 1 ? "" : "s"} into ${selTitle(sel)}`, (line, r) => { const f = fits.find(x => x.r === r); return timeOn(line, f.day, f.s, f.e); }));
   } else if (st.free) h("span", { class: "pln-sub" }, tools, "No task without a time fits into the free time here.");
   const picks = st.inside.filter(b => ticked[b.r.key] ?? !meta(b.r.raw).event).map(b => b.r);
@@ -1310,7 +1310,7 @@ function selPanel(box, where) {
 
 // ---------- commute around a task ----------
 // A task away from home carries [commute:: 45m]: the planner draws that much travel before and after it, so it
-// moves with the task, and Auto-schedule leaves room for it. Add it from a selection.
+// moves with the task, and Auto-fill schedule leaves room for it. Add it from a selection.
 const COMMUTE_DEFAULT = Number(dv.page(IDEAL_PATH)?.commute_minutes ?? 0) || 30;
 const commuteOf = r => meta(r.raw).commute || 0;
 const padded = r => { const m = meta(r.raw), c = m.commute || 0; return { s: m.start - c, e: Math.max(m.end, m.start + SNAP) + c }; };
@@ -1336,7 +1336,7 @@ function commuteBlocks(grid, day, g0, g1, timed) {
   }
 }
 
-// Auto-schedule: untimed tasks of the shown day go into free time, most urgent first, never past your day end.
+// Auto-fill schedule: untimed tasks of the shown day go into free time, most urgent first, never past your day end.
 function fillPlan(untimed, timed) {
   const dayStart = parseClock(state.dayStart) ?? 7 * 60, dayEnd = Math.min(parseClock(state.dayEnd) ?? 21 * 60, 24 * 60);
   const nowMin = NOW.getHours() * 60 + NOW.getMinutes();
@@ -1471,7 +1471,7 @@ function timeline(root) {
 
   const tools = h("div", { class: "pln-bar", style: "margin:2px 0 8px" }, box);
   if (fits.length) {
-    const fb = h("button", { class: "pln-btn mod-cta", title: "Puts this day's tasks without a time into the free time, most urgent first" }, tools, `Auto-schedule (${fits.length})`);
+    const fb = h("button", { class: "pln-btn mod-cta", title: "Puts this day's tasks without a time into the free time, most urgent first" }, tools, `Auto-fill schedule (${fits.length})`);
     fb.addEventListener("click", () => void bulk(fits.map(p => p.r), `Put ${fits.length} task${fits.length === 1 ? "" : "s"} on the timeline of ${dayLabel(tlDay)}`, (line, r) => { const p = fits.find(x => x.r === r); return timeOn(line, tlDay, p.s, p.e); }));
   }
   const dp = h("button", { class: "pln-btn" }, tools, "Day Planner week ↗");
