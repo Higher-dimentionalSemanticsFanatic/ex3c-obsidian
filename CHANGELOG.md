@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Names on screen use the established term: Scaling (was Size on this device), Scheduled (Do on), Blocked by and dependency (Waits for, link), Sequential / Parallel, Auto-schedule (Fill the gaps, Fill the free time), Academic year (Study year), Calendar subscriptions (Calendar links), Custom widget, property and colour (Your own), Wheel of life, Habit tracker, Daily question scores, Periodic notes, 3D graph (Brain), Bookshelf, To discuss and the rest. Display only: ids, stored fields and layouts are unchanged. Density in the View menu is a list. `CLAUDE.md` holds the rule for new names.
 - Widgets are part of the plugin: the 23 views that lived in the vault's `Meta/views/` (planner, project steps, capture, purchases, calendars, setup checks and the rest) are in `views/` and bundled into `main.js`, so they update with the plugin. `Meta/views/<name>.js` in the vault becomes a stub, so notes and templates that embed a widget keep working. Commands **Edit widget code** (your own copy in `Meta/views/`, which then wins) and **Reset widget to built-in**. A widget that throws now shows the error in place.
 - Inbox to sort widget (Home): Today (⏳ today), Soon (#soon), Eventually (moves to ## Someday).
 - Birthdays widget (People tab) from the birthday property of people notes; birthdays on their day in the planner.
