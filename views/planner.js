@@ -95,7 +95,7 @@ const projectDuesOn = date => (PROJECT_DUES ??= dv.pages().where(p => String(p.t
   .filter(d => d.due === date);
 function projectDueMarks(parent, date, short) {
   for (const d of projectDuesOn(date)) {
-    const el = h("div", { class: "pln-due", title: "Project due date (the due property of the project note)" }, parent, short ? `⚑ ${d.name}` : `⚑ Project due: ${d.name}`);
+    const el = h("div", { class: "pln-due", title: "Project deadline (the due property of the project note)" }, parent, short ? `⚑ ${d.name}` : `⚑ Project due: ${d.name}`);
     el.addEventListener("click", () => app.workspace.openLinkText(d.path, "", false));
   }
 }
@@ -876,7 +876,7 @@ function render() {
     birthdayMarks(col, date);
     const deadlines = ALL.filter(r => { const m = meta(r.raw); return m.due === date && !m.done && !onDate(m, date); });
     for (const r of deadlines) {
-      const d = h("div", { class: "pln-due", title: "Due on this day, not scheduled for it" }, col);
+      const d = h("div", { class: "pln-due", title: "Deadline on this day, not scheduled for it" }, col);
       d.appendChild(document.createTextNode(`⚑ Due: ${label(r.raw)}`));
       d.addEventListener("click", () => openAt(r));
     }
@@ -1557,7 +1557,7 @@ function weekView(box, hd) {
     birthdayMarks(lane, day);
     for (const r of untimedOn(day)) poolItem(lane, r, { day });
     for (const r of ALL.filter(r => { const m = meta(r.raw); return m.due === day && !m.done && !onDate(m, day); })) {
-      const dl = h("div", { class: "pln-due", title: "Due on this day, not scheduled for it" }, lane, `⚑ ${label(r.raw)}`);
+      const dl = h("div", { class: "pln-due", title: "Deadline on this day, not scheduled for it" }, lane, `⚑ ${label(r.raw)}`);
       dl.addEventListener("click", () => openAt(r));
     }
     projectDueMarks(lane, day, true);
