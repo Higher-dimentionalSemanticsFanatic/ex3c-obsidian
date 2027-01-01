@@ -628,9 +628,9 @@ function chips(parent, r, m, { showSched = false, noBlocked = false, showCost = 
   if (m.start !== null) P("time", h("span", { class: "pln-chip is-time", title: "Time block: the hours it is scheduled for" }, parent, `${clock(m.start)} - ${clock(m.end)}`));
   if (m.event) { h("span", { class: "pln-chip", title: "Calendar event" }, parent, "event"); return; }
   const est = m.est;
-  P("est", h("span", { class: `pln-chip${est === null ? " is-guess" : ""}`, title: est === null ? `No duration yet; planned as ${GUESS} minutes` : "Duration" }, parent, est === null ? `~${GUESS}m` : fmtEst(est)));
+  P("est", h("span", { class: `pln-chip${est === null ? " is-guess" : ""}`, title: est === null ? `No duration yet; counted as ${GUESS} minutes` : "Duration" }, parent, est === null ? `~${GUESS}m` : fmtEst(est)));
   if (m.spread) P("do", h("span", { class: "pln-chip", title: `Spread over ${m.ndays} days (🛫 ${dayLabel(m.start0)} to ⏳ ${dayLabel(m.sched)}), ${fmtEst(m.share ?? 0)} a day` }, parent, `${m.ndays} days`));
-  else if (!m.recur && est !== null && spanDays(est) > 1) P("est", h("span", { class: "pln-chip is-soon", title: m.sched ? `Longer than your ${state.capacity} hours a day but planned on one day: ⇉ spreads it over ${spanDays(est)} days` : `Longer than your ${state.capacity} hours a day: planning it spreads it over ${spanDays(est)} days` }, parent, m.sched ? "over a day" : `${spanDays(est)} days`));
+  else if (!m.recur && est !== null && spanDays(est) > 1) P("est", h("span", { class: "pln-chip is-soon", title: m.sched ? `Longer than your ${state.capacity} hours a day but scheduled on one day: ⇉ spreads it over ${spanDays(est)} days` : `Longer than your ${state.capacity} hours a day: planning it spreads it over ${spanDays(est)} days` }, parent, m.sched ? "over a day" : `${spanDays(est)} days`));
   if (m.soon) { const l = soonLeft(m); P("do", h("span", { class: `pln-chip${l !== null && l < 0 ? " is-due" : " is-soon"}`, title: "In ## Soon: plan it within a month of capture" }, parent, l === null ? "soon" : l < 0 ? `soon, ${-l}d over` : `soon, ${l}d left`)); }
   if (m.recur) P("repeat", h("span", { class: "pln-chip", title: "Repeating task: ticking it makes the next one (Tasks plugin); the planner never moves its date" }, parent, "repeats"));
   if (m.due) {
@@ -716,7 +716,7 @@ function suggestFor(date) {
   suggestion = { date, keys: pick, trips };
   suggestionNote = date === TODAY && left < capMin(TODAY) ? ` Only ${fmtEst(left)} left before your day ends at ${state.dayEnd}.` : "";
   const L = dayLoad(date);
-  if (L.all > L.own) suggestionNote += ` Other areas already have ${fmtEst(L.all - L.own)} planned that day; it counts against your ${fmtEst(budget)}.`;
+  if (L.all > L.own) suggestionNote += ` Other areas already have ${fmtEst(L.all - L.own)} scheduled that day; it counts against your ${fmtEst(budget)}.`;
   render();
 }
 const dayName = d => (d === TODAY ? "today" : d === TOMORROW ? "tomorrow" : dayLabel(d));
@@ -869,7 +869,7 @@ function render() {
     head.addEventListener("click", () => { tlDay = date; render(); });
     h("span", {}, head, date === TODAY ? `Today, ${dayLabel(date)}` : dayLabel(date));
     const mm = minutes(open), L = dayLoad(date), planned = withBuffer(L.all), cap = capMin(date);
-    const capEl = h("div", { class: `pln-cap${planned > cap ? (date > TODAY ? " is-full" : " is-over") : planned > cap * 0.85 ? " is-full" : ""}`, title: "Planned time with buffer, against your hours per day" }, col);
+    const capEl = h("div", { class: `pln-cap${planned > cap ? (date > TODAY ? " is-full" : " is-over") : planned > cap * 0.85 ? " is-full" : ""}`, title: "Scheduled time with buffer, against your hours per day" }, col);
     h("div", { style: `width:${cap ? Math.min(100, (100 * planned) / cap) : 0}%` }, capEl);
     h("div", { class: "pln-sub" }, col, `${loadText(L, cap)}${mm.missing ? ` · ${mm.missing} without a duration` : ""}`);
     for (const r of [...tasks].sort((a, b) => (meta(a.raw).start ?? 9999) - (meta(b.raw).start ?? 9999))) item(col, r, { day: date });
@@ -887,7 +887,7 @@ function render() {
   const wopen = wdays.flatMap(d => tasksOn(d).filter(r => !meta(r.raw).done && !meta(r.raw).event).map(r => ({ r, d })));
   const wmin = wdays.reduce((t, d) => t + minutes(tasksOn(d).filter(r => !meta(r.raw).done)).total, 0), wcap = wdays.reduce((t, d) => t + capMin(d), 0);
   const wcost = [...new Set(wopen.map(x => x.r))].reduce((c, r) => c + (meta(r.raw).cost ?? 0), 0);
-  h("div", { class: "pln-sub pln-weektotal", title: "Open tasks planned on these seven days, with the buffer, against the hours of these days" }, root,
+  h("div", { class: "pln-sub pln-weektotal", title: "Open tasks scheduled on these seven days, with the buffer, against the hours of these days" }, root,
     `Week total: ${new Set(wopen.map(x => x.r)).size} open task${new Set(wopen.map(x => x.r)).size === 1 ? "" : "s"} · ${plusBuffer(wmin)} of ${fmtEst(wcap)}${wcost ? ` · ${wcost.toLocaleString(undefined, { style: "currency", currency: "EUR" })} to spend` : ""}`);
   }
 
@@ -1361,7 +1361,7 @@ function poolItem(parent, r, { day = null } = {}) {
   const it = h("div", { class: `pln-pi${picked === r.key ? " is-picked" : ""}${suggestion?.keys?.includes(r.key) ? " is-suggested" : ""}`, title: "Drag onto the hours, or tap it and then tap an hour", ...(AREA_COLORS[r.area] ? { style: `--blk:${AREA_COLORS[r.area]}` } : {}) }, parent);
   h("span", { class: "pln-text" }, it, label(r.raw));
   const cs = h("span", { class: "pln-chips" }, it), P = (key, el) => asProp(key, el, r);
-  P("est", h("span", { class: `pln-chip${m.est === null ? " is-guess" : ""}`, title: m.spread ? `This day's share of the task` : m.est === null ? `No duration yet; planned as ${GUESS} minutes` : "Duration" }, cs, m.spread ? fmtEst(m.share ?? GUESS) : m.est === null ? `~${GUESS}m` : fmtEst(m.est)));
+  P("est", h("span", { class: `pln-chip${m.est === null ? " is-guess" : ""}`, title: m.spread ? `This day's share of the task` : m.est === null ? `No duration yet; counted as ${GUESS} minutes` : "Duration" }, cs, m.spread ? fmtEst(m.share ?? GUESS) : m.est === null ? `~${GUESS}m` : fmtEst(m.est)));
   if (m.spread && day) P("do", h("span", { class: "pln-chip", title: `Spread over ${m.ndays} days` }, cs, `${daysUntil(day) - daysUntil(m.start0) + 1}/${m.ndays}`));
   else if (!m.spread && !m.recur && spanDays(m.est) > 1) P("est", h("span", { class: "pln-chip is-soon", title: `${fmtEst(m.est)} is more than your ${state.capacity} hours a day: putting it on the hours spreads it over ${spanDays(m.est)} days, ${fmtEst(m.est / spanDays(m.est))} a day plus buffer` }, cs, `⇉ ${spanDays(m.est)} days`));
   if (m.recur) P("repeat", h("span", { class: "pln-chip", title: "Repeating task" }, cs, "🔁"));
@@ -1530,7 +1530,7 @@ function weekView(box, hd) {
   // the answer first: how full these days are, and which day is over
   const loads = days.map(d => { const own = dayLoad(d).all; return { d, own, m: withBuffer(own) }; });
   const total = loads.reduce((t, x) => t + x.own, 0), over = loads.filter(x => x.m > capMin(x.d));
-  h("p", { class: "pln-answer" }, box, `${plusBuffer(total)} planned of ${fmtEst(days.reduce((t, d) => t + capMin(d), 0))} ${IDEAL_ON ? "of task time in your Ideal Week" : ""} on these ${n} days.${over.length ? ` Over: ${over.map(x => `${short(x.d)} by ${fmtEst(x.m - capMin(x.d))}`).join(", ")}.` : " Every day fits."}`.replace("  on", " on"));
+  h("p", { class: "pln-answer" }, box, `${plusBuffer(total)} scheduled of ${fmtEst(days.reduce((t, d) => t + capMin(d), 0))} ${IDEAL_ON ? "of task time in your Ideal Week" : ""} on these ${n} days.${over.length ? ` Over: ${over.map(x => `${short(x.d)} by ${fmtEst(x.m - capMin(x.d))}`).join(", ")}.` : " Every day fits."}`.replace("  on", " on"));
   selPanel(box, "above");
   const wrap = h("div", { class: `pln-wkw${stacked ? " is-narrow" : ""}` }, box);
   const poolEl = h("div", { class: "pln-pool" }, wrap);
@@ -1542,14 +1542,14 @@ function weekView(box, hd) {
   const strip = narrow ? h("div", { class: "pln-cal-strip" }, wrap) : wrap;
   const cal = h("div", { class: `pln-cal${narrow ? " is-strip" : ""}`, style: `--n:${n}` }, strip);
   const head = h("div", { class: "pln-cal-row" }, cal); h("div", {}, head);
-  const lanes = h("div", { class: "pln-cal-row" }, cal); h("div", { class: "pln-cal-gut", title: "Planned for the day, no time yet" }, lanes, "no time");
+  const lanes = h("div", { class: "pln-cal-row" }, cal); h("div", { class: "pln-cal-gut", title: "Scheduled for the day, no time yet" }, lanes, "no time");
   for (const day of days) {
     const cap = capMin(day);
     const open = tasksOn(day).filter(r => !meta(r.raw).done);
     const L = dayLoad(day), planned = withBuffer(L.all);
     const dh = h("div", { class: `pln-cal-dh${day === TODAY ? " is-today" : ""}${day < TODAY ? " is-past" : ""}`, title: "Open this day in the day view" }, head);
     h("div", {}, dh, day === TODAY ? `Today ${short(day).split(" ")[1]}` : short(day));
-    const capEl = h("div", { class: `pln-cap${planned > cap ? (day > TODAY ? " is-full" : " is-over") : planned > cap * 0.85 ? " is-full" : ""}`, title: "Planned time with buffer, against your hours per day" }, dh);
+    const capEl = h("div", { class: `pln-cap${planned > cap ? (day > TODAY ? " is-full" : " is-over") : planned > cap * 0.85 ? " is-full" : ""}`, title: "Scheduled time with buffer, against your hours per day" }, dh);
     h("div", { style: `width:${cap ? Math.min(100, (100 * planned) / cap) : 0}%` }, capEl);
     h("div", { class: "pln-sub" }, dh, loadText(L, cap));
     dh.addEventListener("click", () => { tlDay = day; state.tlMode = "day"; save(); render(); });

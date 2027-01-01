@@ -69,7 +69,7 @@ for (const c of courses) {
   const nd = next ? days(TODAY, due(next)) : null;
   row.createEl("div", { cls: "crsw-sub", text: `${done} of ${tasks.length} steps done${next ? ` · next: ${label(next)}, ${dmy(due(next))} (${nd < 0 ? `${-nd} days late` : nd === 0 ? "today" : `${nd} day${nd === 1 ? "" : "s"}`})` : ""}` });
   const target = Number(c["hours-per-week"]) || 0;
-  row.createEl("div", { cls: "crsw-sub", text: `this week planned: ${fmt(week)}${target ? ` of ${target}h` : ""}` });
+  row.createEl("div", { cls: "crsw-sub", text: `scheduled this week: ${fmt(week)}${target ? ` of ${target}h` : ""}` });
   if (noRecall) row.createEl("div", { cls: "crsw-warn", text: `${noRecall} lecture${noRecall === 1 ? "" : "s"} from the last week without recall questions` });
   if (unclear) row.createEl("div", { cls: "crsw-warn", text: `${unclear} unclear item${unclear === 1 ? "" : "s"} to ask` });
 }
