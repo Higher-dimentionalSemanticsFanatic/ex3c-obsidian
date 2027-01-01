@@ -1658,7 +1658,7 @@
 /* Layout edit mode and widgets panel (2026-10-08) */
 .life-os-widget-slot { position: relative; }
 .life-os-widget-slot.is-editing { border: 1px dashed var(--life-os-line, var(--background-modifier-border)); border-radius: 14px; padding: 0 10px 6px; margin: 12px 0; }
-.life-os-widget-slot.is-drop-over, .life-os-drop-end.is-drop-over, .life-os-nav-button.is-drop-over, .life-os-edit-tab.is-drop-over, .life-os-palette.is-drop-over { outline: 2px dashed var(--interactive-accent); outline-offset: 2px; }
+.life-os-widget-slot.is-drop-over, .life-os-drop-end.is-drop-over, .life-os-nav-edit.is-drop-over, .life-os-palette.is-drop-over { outline: 2px dashed var(--interactive-accent); outline-offset: 2px; }
 .life-os-slot-bar { display: flex; align-items: center; gap: 8px; padding: 6px 2px; cursor: grab; border-bottom: 1px solid var(--background-modifier-border); margin-bottom: 4px; }
 .life-os-slot-bar.is-dragging, .life-os-palette-item.is-dragging { opacity: .5; }
 .life-os-slot-handle { color: var(--text-faint); display: inline-flex; }
@@ -1669,13 +1669,6 @@
 .life-os-edit-bar { border: 1px solid var(--interactive-accent); border-radius: 14px; padding: 12px 14px; margin: 10px 0; background: var(--background-secondary); }
 .life-os-edit-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
 .life-os-edit-head span { color: var(--text-muted); font-size: var(--font-ui-small); }
-.life-os-edit-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
-.life-os-edit-tab { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--background-modifier-border); background: var(--background-primary); cursor: grab; }
-.life-os-edit-tab.is-active { border-color: var(--interactive-accent); box-shadow: 0 0 0 1px var(--interactive-accent); }
-.life-os-edit-tab input { width: 10em; }
-.life-os-edit-tab-action { display: inline-flex; color: var(--text-muted); cursor: pointer; }
-.life-os-edit-tab-action:hover { color: var(--text-accent); }
-.life-os-edit-tab-action svg { width: 13px; height: 13px; }
 .life-os-edit-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .life-os-palette { padding: 10px 12px; }
 .life-os-palette h3 { margin: 0 0 4px; }
@@ -1718,10 +1711,6 @@ body {
 .life-os-home .life-os-nav-button[data-own-color] { box-shadow: inset 3px 0 0 var(--tab-accent); }
 .life-os-home .life-os-nav-button.is-active { box-shadow: inset 4px 0 0 var(--life-os-accent); }
 
-.life-os-edit-icons, .life-os-edit-standard { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0; font-size: 12px; }
-.life-os-edit-icons .clickable-icon.is-active { background: var(--interactive-accent); color: var(--text-on-accent); }
-.life-os-edit-standard button { border-left: 4px solid var(--tab-accent); }
-.life-os-edit-tab { border-left: 4px solid var(--tab-accent); }
 .life-os-wf-legend { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 10px; }
 .life-os-wf-legend .life-os-wf-chip { margin: 0; }
 /* Themes */
@@ -1822,7 +1811,6 @@ body.ex3c-ai-off .agent-client-floating-button-root { display: none !important; 
 .life-os-area-new input[type=color] { width: 30px; height: 26px; padding: 0; border: none; background: none; }
 .life-os-area-hint { color: var(--text-muted); }
 .life-os-area-new .life-os-area-hint { flex-basis: 100%; order: 3; }
-.life-os-edit-tab.is-off { opacity: .5; border-style: dashed; cursor: default; }
 .life-os-area-rename input[type=text] { width: 100%; font-size: 16px; margin-bottom: 8px; }
 .life-os-area-rename .life-os-area-what ul, .life-os-area-list ul { margin: 4px 0 8px; padding-left: 20px; }
 .life-os-area-keyrow { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0; }
@@ -1983,3 +1971,46 @@ body:is(.is-native-sheet, .is-sidebar-web-view) .modal.ex3c-sheet { margin-botto
 .is-mobile .cm-line:not(.cm-active) .ex3c-plus.is-line { display: none; }
 .is-mobile .ex3c-plus.is-line { width: 32px; height: 28px; margin: -4px 0 -4px 2px; vertical-align: middle; } /* no taller than the text line */
 @media print { .ex3c-plus { display: none; } }
+
+/* Side panel in edit mode: each tab is a row you drag, rename, give an icon or delete (2027-01-01) */
+.life-os-home.is-editing .life-os-app-frame { grid-template-columns: 216px minmax(0, 1fr); }
+.life-os-home.is-editing .life-os-rail { flex-direction: column; }
+.life-os-home.is-editing .life-os-nav { display: grid; min-width: 0; overflow: visible; }
+@container (min-width: 721px) { .life-os-home.is-editing .life-os-rail { padding-bottom: 80px; } } /* in a low window the last row can be scrolled into view */
+.life-os-nav-edit { position: relative; display: flex; align-items: center; gap: 1px; min-width: 0; min-height: 40px; padding: 0 3px 0 5px; border: 1px solid transparent; border-radius: 9px; color: var(--text-muted); font-size: .82rem; cursor: grab; user-select: none; -webkit-user-select: none; }
+.life-os-nav-edit:hover { background: color-mix(in srgb, var(--text-normal) 5%, transparent); }
+.life-os-nav-edit[data-own-color] { box-shadow: inset 3px 0 0 var(--tab-accent); }
+.life-os-nav-edit.is-active { color: var(--text-normal); border-color: color-mix(in srgb, var(--life-os-accent) 26%, transparent); background: color-mix(in srgb, var(--life-os-accent) 12%, transparent); box-shadow: inset 4px 0 0 var(--life-os-accent); }
+.life-os-nav-edit.is-off > :not(.life-os-nav-grip) { opacity: .55; }
+.life-os-nav-off { margin-left: 6px; font-size: .68rem; color: var(--text-faint); }
+.life-os-home .life-os-nav-edit .clickable-icon { flex: none; width: 24px; height: 28px; padding: 0; color: var(--text-faint); background: transparent; box-shadow: none; --icon-size: 14px; }
+.life-os-home .life-os-nav-edit .clickable-icon:hover, .life-os-home .life-os-nav-edit .clickable-icon.is-open { color: var(--text-normal); background: var(--background-modifier-hover); }
+.life-os-home .life-os-nav-edit .life-os-nav-grip { width: 16px; cursor: grab; touch-action: none; }
+.life-os-home .life-os-nav-edit .life-os-nav-icon { width: 28px; margin-right: 4px; color: inherit; border: 1px dashed var(--background-modifier-border-hover); --icon-size: 16px; }
+.life-os-home .life-os-nav-edit.is-active .life-os-nav-icon { color: var(--life-os-accent); }
+.life-os-home .life-os-nav-edit button.life-os-nav-name { flex: 1; min-width: 0; height: 32px; padding: 0; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; font: inherit; color: inherit; background: transparent; border: 0; box-shadow: none; cursor: inherit; }
+.life-os-home .life-os-nav-input { flex: 1; min-width: 0; width: 100%; height: 30px; padding: 0 6px; font-size: .82rem; }
+.life-os-nav.is-sorting .life-os-nav-edit { transition: transform 120ms ease; }
+.life-os-nav.is-sorting, .life-os-nav.is-sorting * { cursor: grabbing !important; }
+.life-os-nav.is-sorting .life-os-nav-edit.is-lifted { z-index: 2; transition: none; background: var(--background-primary); border-color: var(--interactive-accent); box-shadow: var(--shadow-s); }
+.life-os-nav-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(28px, 1fr)); gap: 2px; margin: 2px 0 6px; padding: 6px; border: 1px solid var(--background-modifier-border); border-radius: 9px; background: var(--background-primary); }
+.life-os-home .life-os-nav-icons .clickable-icon { height: 28px; padding: 0; justify-content: center; --icon-size: 16px; }
+.life-os-home .life-os-nav-icons .clickable-icon.is-active { background: var(--interactive-accent); color: var(--text-on-accent); }
+.life-os-home .life-os-nav-add { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 36px; padding: 0 10px 0 22px; font-size: .82rem; color: var(--text-muted); background: transparent; border: 1px dashed var(--background-modifier-border); border-radius: 9px; box-shadow: none; --icon-size: 16px; }
+.life-os-nav-add > span { display: inline-flex; }
+.life-os-home .life-os-nav-add:hover { color: var(--text-normal); border-color: var(--interactive-accent); }
+.life-os-home .life-os-nav-add.is-standard { border-color: transparent; color: var(--text-faint); }
+.life-os-nav-note { margin: 8px 4px 0; font-size: .7rem; color: var(--text-faint); }
+@media (hover: none) {
+  .life-os-home.is-editing .life-os-app-frame { grid-template-columns: 272px minmax(0, 1fr); }
+  .life-os-nav-edit { min-height: 46px; }
+  .life-os-home .life-os-nav-edit .clickable-icon { width: 38px; height: 42px; --icon-size: 17px; }
+  .life-os-home .life-os-nav-edit .life-os-nav-grip { width: 32px; }
+  .life-os-home .life-os-nav-edit .life-os-nav-icon { width: 38px; height: 36px; margin-right: 7px; --icon-size: 18px; }
+  .life-os-home .life-os-nav-edit button.life-os-nav-name { height: 44px; }
+  .life-os-home .life-os-nav-input { height: 38px; font-size: 16px; } /* smaller and an iPhone zooms in */
+  .life-os-nav-icons { grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); }
+  .life-os-home .life-os-nav-icons .clickable-icon { height: 40px; --icon-size: 19px; }
+  .life-os-home .life-os-nav-add { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .life-os-nav.is-sorting .life-os-nav-edit { transition: none; } }
