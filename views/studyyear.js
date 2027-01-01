@@ -236,7 +236,7 @@ function grid(box, year, term) {
     hint.appendText(" · ");
     const o = hint.createEl("a", { text: "open the task", attr: { style: "cursor:pointer" } });
     o.addEventListener("click", () => app.workspace.openLinkText(picked.path, "", false, { eState: { line: picked.line } }));
-  } else hint.setText("Each task sits in the week it is scheduled (⏳), or, dashed, in the week it is due (📅). Drag a task to another week, or tap it and then tap a week, to schedule it there; the due date stays.");
+  } else hint.setText("Each task sits in the week it is scheduled (⏳), or, dashed, in the week it is due (📅). Drag a task to another week, or tap it and then tap a week, to schedule it there; the deadline stays.");
   const scroll = box.createEl("div", { cls: "syw-scroll" });
   const table = scroll.createEl("table", { cls: "syw-grid" });
   const hr = table.createEl("tr");
@@ -252,7 +252,7 @@ function grid(box, year, term) {
   const move = async (x, monday) => {
     S.picked = null;
     const ok = await writeLine({ path: x.path, line: x.line, raw: x.raw }, l => planInWeek(l, monday));
-    if (ok && monday && x.due && addDays(monday, 6) > x.due && mondayOf(x.due) < monday) notify(`Scheduled after its due date (${dmy(x.due)}).`);
+    if (ok && monday && x.due && addDays(monday, 6) > x.due && mondayOf(x.due) < monday) notify(`Scheduled after its deadline (${dmy(x.due)}).`);
     if (!ok) draw();
   };
   for (const c of courses) {

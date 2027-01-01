@@ -336,7 +336,7 @@ h("p", { style: "margin:4px 0" }, help, "Type the words, or click any example to
 const TOMORROW_ISO = iso(addDays(today(), 1));
 const ROWS = [
   ["Scheduled", ["today", "tomorrow", "fri", "next mon", "in 3 days", "24-10", "do 1-11"], "", [`⏳ ${TOMORROW_ISO}`], "the day you do it"],
-  ["Due", ["due fri", "by 24-10", "deadline 1-11-2026"], "", [`📅 ${TOMORROW_ISO}`], "the deadline"],
+  ["Deadline", ["due fri", "by 24-10", "deadline 1-11-2026"], "", [`📅 ${TOMORROW_ISO}`], "due"],
   ["Start", ["start mon", "from 24-10"], "hidden until then", [`🛫 ${TOMORROW_ISO}`], ""],
   ["Time", ["14:00", "2pm", "9:30-11", "2-4pm", "at 14", "from 9 to 11"], "", ["10:00 - 11:00"], "at the start; today if no day"],
   ["Duration", ["30m", "1h30", "2 h", "45 min", "for 1 hour"], "", ["[est:: 30m]"], ""],

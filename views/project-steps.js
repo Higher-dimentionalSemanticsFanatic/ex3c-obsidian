@@ -461,7 +461,7 @@ function gantt(host, path, heading, rows, showHeading) {
     const late = r.e < TODAY, past = !late && pdue && r.e > pdue;
     const bar = plot.createEl("div", { cls: `pg-bar${r.inferred ? " is-inferred" : ""}${late ? " is-late" : ""}${past ? " is-pastdue" : ""}${r.blockedBy?.length ? " is-blocked" : ""}`,
       attr: { "data-key": `${r.line}`, style: `top:${top + 5}px;left:${x(r.s)}px;width:${Math.max(PX, (diffDays(r.s, r.e) + 1) * PX)}px;height:16px` } });
-    bar.title = `${clean(r.raw)}\n${dmy(r.s)} to ${dmy(r.e)}${r.blockedBy?.length ? `\n⛔ Blocked by ${r.blockedBy.join(", ")}` : ""}${r.inferred ? " (not scheduled yet: placed in outline order from its duration)" : ""}${late ? "\nOverdue" : ""}${past ? `\nEnds after the project's due date (${dmy(pdue)})` : ""}`;
+    bar.title = `${clean(r.raw)}\n${dmy(r.s)} to ${dmy(r.e)}${r.blockedBy?.length ? `\n⛔ Blocked by ${r.blockedBy.join(", ")}` : ""}${r.inferred ? " (not scheduled yet: placed in outline order from its duration)" : ""}${late ? "\nOverdue" : ""}${past ? `\nEnds after the project deadline (${dmy(pdue)})` : ""}`;
     if (r.due && r.due > r.e) plot.createEl("div", { cls: "pg-due", text: "⚑", attr: { style: `top:${top + 3}px;left:${x(r.due)}px`, title: `Due ${dmy(r.due)}` } });
     const grip = bar.createEl("div", { cls: "pg-grip", attr: { title: "Drag to change the end date" } });
     linkHandle(bar, r, plot);
@@ -885,7 +885,7 @@ async function moveWithChain(r, ownFn, newStart, n, newEnd = null) {
       if (st.widen) for (const p of widen) listEl.createEl("li", { text: `${p.num} ${clean(p.raw)}: start ${dmy(p.raw.match(/🛫 (\d{4}-\d{2}-\d{2})/u)[1])} to ${dmy(newStart)}` });
     };
     paint();
-    card.createEl("div", { text: "Only 🛫 and ⏳ change; 📅 due dates stay. You can undo this with Undo above the chart.", attr: { style: "color:var(--text-muted);font-size:12px;margin:6px 0 10px" } });
+    card.createEl("div", { text: "Only 🛫 and ⏳ change; 📅 deadlines stay. You can undo this with Undo above the chart.", attr: { style: "color:var(--text-muted);font-size:12px;margin:6px 0 10px" } });
     const row = card.createEl("div", { attr: { style: "display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap" } });
     const no = row.createEl("button", { text: "Cancel" }), only = row.createEl("button", { text: "Only this step" }), yes = row.createEl("button", { text: "Move", cls: "mod-cta" });
     const done = v => { document.removeEventListener("keydown", key, true); back.remove(); resolve(v); };
@@ -1146,7 +1146,7 @@ if (input?.allProjects && files.length) {
       else {
         charts(p, sec);
         if (timeModeOf(p) === "sequence") sec.createEl("div", { cls: "pg-legend", text: "Sequence: the hours of work still to do, in outline order (indent to nest, [mode:: parallel] for parallel, ⛔ blocked by a 🆔), each as long as its duration. Done steps are off the axis (✓ with their date). [ ] summary bar = a parent over its open steps, filled to the share done; ▸ collapsed. Drag a bar's right edge to change its duration; drag a step (bar or ⋮⋮) up or down to move it; drag a bar left onto the start of the step above to run them in parallel (∥, writes [with:: previous]). Bands are work days of " + HOURS_PER_DAY + "h. Switch to Calendar once you want dates." });
-        else sec.createEl("div", { cls: "pg-legend", text: `■ scheduled (🛫 ⏳ 📅) · dashed: not scheduled yet, placed in outline order at ${HOURS_PER_DAY}h a day plus ${BUFFER}% buffer · grey ✓: done, on its ✅ date · [ ] summary bar: a parent over its open steps, filled to the share done · ▸ collapsed · red: overdue · ⚑ due date · red dashed line: the project's due date (orange outline: a step that ends after it). Dragging schedules (⏳, or 🛫 and ⏳); it never moves a 📅 due date, and asks whether the later steps and the steps blocked by it (⛔) move along. Hatched with ⛔: blocked by an open step; thin lines: dependencies. Drag the dot at a bar's end onto another bar to add a dependency (🆔 and ⛔); click a thin line or a ⛔ to remove it. Each heading with tasks is its own chart.` });
+        else sec.createEl("div", { cls: "pg-legend", text: `■ scheduled (🛫 ⏳ 📅) · dashed: not scheduled yet, placed in outline order at ${HOURS_PER_DAY}h a day plus ${BUFFER}% buffer · grey ✓: done, on its ✅ date · [ ] summary bar: a parent over its open steps, filled to the share done · ▸ collapsed · red: overdue · ⚑ due date · red dashed line: the project's due date (orange outline: a step that ends after it). Dragging schedules (⏳, or 🛫 and ⏳); it never moves a 📅 deadline, and asks whether the later steps and the steps blocked by it (⛔) move along. Hatched with ⛔: blocked by an open step; thin lines: dependencies. Drag the dot at a bar's end onto another bar to add a dependency (🆔 and ⛔); click a thin line or a ⛔ to remove it. Each heading with tasks is its own chart.` });
       }
     }
   };
