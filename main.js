@@ -981,6 +981,7 @@ class LifeOSHomeView extends ItemView {
     this.compactLayout = false;
     this.widgetComponents = [];
     this.renamingTab = null;
+    this.iconTab = null;
   }
 
   getViewType() {
@@ -1050,6 +1051,10 @@ class LifeOSHomeView extends ItemView {
   }
 
   render(force = false) {
+    // A tab being dragged or renamed in the side panel keeps its place: notes that change meanwhile are drawn afterwards.
+    if (!force && (this.tabDrag || this.contentEl.querySelector(".life-os-nav-input"))) { this.redrawLater = true; return; }
+    this.tabDrag?.stop();
+    this.redrawLater = false;
     const tab = this.currentTab();
     if (tab) this.activeScreen = tab.id;
     // Keep a live Brain graph across redraws of a tab that still shows it, so its rotation, zoom,
@@ -1062,8 +1067,15 @@ class LifeOSHomeView extends ItemView {
     const sameTab = this.lastRenderedTab === tab?.id;
     this.lastRenderedTab = tab?.id;
     const keepScroll = sameTab ? root.scrollTop : 0, keepHeight = sameTab ? root.scrollHeight : 0;
+    const railScroll = root.querySelector(".life-os-rail")?.scrollTop ?? 0;
+    const focused = root.contains(root.ownerDocument.activeElement) ? root.ownerDocument.activeElement.closest("[data-part]") : null;
+    const nameBox = root.querySelector(".life-os-nav-input");
+    this.nameDraft = nameBox && this.renamingTab ? { id: nameBox.closest("[data-tab]").dataset.tab, value: nameBox.value, at: [nameBox.selectionStart, nameBox.selectionEnd] } : null;
+    const railFocus = focused ? [focused.closest("[data-tab]")?.dataset.tab, focused.dataset.part] : null;
     this.slotHeights = new Map(sameTab ? [...root.querySelectorAll(".life-os-widget-slot")].map((slot) => [slot.dataset.widget, slot.querySelector(".life-os-dataview-widget")?.offsetHeight ?? 0]) : []);
+    this.redrawing = true; // a name being typed loses the focus here; that is not the end of it
     root.empty();
+    this.redrawing = false;
     root.addClass("life-os-home");
     // Size on this device (Configure › Size): kept in this device's local storage, so a phone can be smaller than a desktop
     root.style.zoom = String(this.plugin.appScale());
@@ -1092,6 +1104,10 @@ class LifeOSHomeView extends ItemView {
       window.setTimeout(() => { if (frame.isConnected) { const at = root.scrollTop; frame.style.minHeight = ""; root.scrollTop = at; } }, 1500);
     }
     this.renderRail(frame);
+    const rail = frame.querySelector(".life-os-rail");
+    if (railScroll) rail.scrollTop = railScroll;
+    if (railFocus) [...rail.querySelectorAll("[data-tab]")].find((row) => row.dataset.tab === railFocus[0])?.querySelector(`[data-part="${railFocus[1]}"]`)?.focus({ preventScroll: true });
+    rail.querySelector(".life-os-nav-input")?.focus();
 
     const main = frame.createEl("main", { cls: "life-os-main" });
     this.renderTopbar(main);
@@ -1186,45 +1202,8 @@ class LifeOSHomeView extends ItemView {
     const bar = main.createDiv({ cls: "life-os-edit-bar" });
     const head = bar.createDiv({ cls: "life-os-edit-head" });
     head.createEl("strong", { text: "Editing layout" });
-    head.createSpan({ text: "Drag a widget by its title bar to reorder it, onto a tab to move it there, or into the Widgets panel to take it off. Drag the tabs below to reorder them. Every change is saved to Meta/EX3C Agenda Layout.md." });
-    const tabs = bar.createDiv({ cls: "life-os-edit-tabs" });
-    for (const tab of this.layout.tabs) {
-      const chip = tabs.createDiv({ cls: tab.id === this.activeScreen ? "life-os-edit-tab is-active" : "life-os-edit-tab", attr: { style: `--tab-accent:${tabAccent(this.layout.theme || normalizeTheme(null), tab)}` } });
-      if (this.renamingTab === tab.id) {
-        const input = chip.createEl("input", { attr: { type: "text", value: tab.label, "aria-label": "Tab name" } });
-        let finished = false;
-        const finish = (save) => {
-          if (finished) return;
-          finished = true;
-          this.renamingTab = null;
-          const value = input.value.trim();
-          if (save && value && value !== tab.label) void this.plugin.renameTab(tab.id, value);
-          else this.render(true);
-        };
-        this.registerDomEvent(input, "keydown", (event) => { if (event.key === "Enter") finish(true); if (event.key === "Escape") finish(false); });
-        this.registerDomEvent(input, "blur", () => finish(true));
-        window.setTimeout(() => { input.focus(); input.select(); }, 0);
-        continue;
-      }
-      const off = !this.plugin.tabShown(tab);
-      chip.createSpan({ text: `${tab.label} (${tab.widgets.length})${off ? ", off" : ""}` });
-      if (off) { chip.addClass("is-off"); chip.setAttribute("title", tab.area ? `The ${this.plugin.areaName(tab.area)} area is switched off: switch it on under Areas to see this tab.` : "Hidden while the AI module is removed (Optional modules on Setup)."); }
-      this.registerDomEvent(chip, "click", () => { if (off) return; this.activeScreen = tab.id; this.render(true); this.plugin.refreshPalettes(); });
-      const rename = chip.createSpan({ cls: "life-os-edit-tab-action", attr: { "aria-label": "Rename", title: "Rename" } });
-      setIcon(rename, "pencil");
-      this.registerDomEvent(rename, "click", (event) => { event.stopPropagation(); this.renamingTab = tab.id; this.render(true); });
-      const remove = chip.createSpan({ cls: "life-os-edit-tab-action", attr: { "aria-label": "Delete tab", title: "Delete tab (its widgets go back to the Widgets panel)" } });
-      setIcon(remove, "x");
-      this.registerDomEvent(remove, "click", (event) => {
-        event.stopPropagation();
-        if (window.confirm(`Delete the tab "${tab.label}"? Its widgets go back to the Widgets panel.`)) void this.plugin.deleteTab(tab.id);
-      });
-      makeDraggable(this, this.plugin, chip, { kind: "tab", id: tab.id });
-      makeDropTarget(this, this.plugin, chip, (drag) => {
-        if (drag.kind === "widget") void this.plugin.moveWidget(drag.id, tab.id, null, drag.fromTab);
-        else if (drag.id !== tab.id) void this.plugin.moveTab(drag.id, tab.id);
-      }, ["widget", "tab"]);
-    }
+    const above = (this.contentEl.clientWidth || 1000) <= 720; // there the side panel is the list at the top
+    head.createSpan({ text: "Drag a widget by its title bar to reorder it, onto a tab to move it there, or into the Widgets panel to take it off. The tabs themselves you change in the " + (above ? "list above" : "side panel") + ": order, name and icon. Every change is saved to Meta/EX3C Agenda Layout.md." });
     const current = this.currentTab();
     if (current) {
       const areaRow = bar.createDiv({ cls: "life-os-edit-area" });
@@ -1256,28 +1235,6 @@ class LifeOSHomeView extends ItemView {
         this.registerDomEvent(input, "change", () => void this.plugin.setTabColor(current.id, input.value));
         this.colourDots(colorRow, current.color, (hex) => this.plugin.setTabColor(current.id, hex));
       }
-      const iconRow = bar.createDiv({ cls: "life-os-edit-icons" });
-      iconRow.createSpan({ text: `Icon for “${current.label}”:` });
-      const currentIcon = current.icon || TAB_ICONS[current.id] || AREA_ICONS[current.area] || "layout-grid";
-      for (const name of PAGE_ICONS) {
-        const pick = iconRow.createEl("button", { cls: name === currentIcon ? "clickable-icon is-active" : "clickable-icon", attr: { "aria-label": name, title: name } });
-        pick.type = "button";
-        setIcon(pick, name);
-        this.registerDomEvent(pick, "click", () => void this.plugin.setTabIcon(current.id, name));
-      }
-    }
-    // Standard pages belong to the built-in workflows: one you deleted can always be added back here.
-    const missing = DEFAULT_LAYOUT.tabs.filter((std) => !this.layout.tabs.some((tab) => tab.id === std.id) && (std.id !== "ai" || this.plugin.aiOn()));
-    if (missing.length) {
-      const stdRow = bar.createDiv({ cls: "life-os-edit-standard" });
-      stdRow.createSpan({ text: "Standard pages you removed:" });
-      for (const std of missing) {
-        const b = stdRow.createEl("button", { attr: { style: `--tab-accent:${tabAccent(this.layout.theme || normalizeTheme(null), std)}`, title: `Add ${std.label} back with its standard widgets` } });
-        b.type = "button";
-        const ic = b.createSpan(); setIcon(ic, std.icon || TAB_ICONS[std.id] || AREA_ICONS[std.area] || "layout-grid");
-        b.createSpan({ text: ` + ${std.label}` });
-        this.registerDomEvent(b, "click", () => void this.plugin.restoreTab(std.id));
-      }
     }
     const sizeRow = bar.createDiv({ cls: "life-os-edit-theme" });
     sizeRow.createSpan({ text: "Size on this device:" });
@@ -1293,7 +1250,7 @@ class LifeOSHomeView extends ItemView {
     const saveName = () => { const v = nameInput.value.trim(); if (v !== this.appName()) void this.plugin.setAppName(v); };
     this.registerDomEvent(nameInput, "keydown", (event) => { if (event.key === "Enter") saveName(); });
     this.registerDomEvent(nameInput, "change", saveName);
-    nameRow.createSpan({ text: "Shown in the rail, the header and the tab title. Empty restores the default." });
+    nameRow.createSpan({ text: "Shown in the side panel, the header and the tab title. Empty restores the default." });
     const theme = this.layout.theme || normalizeTheme(null);
     const themeRow = bar.createDiv({ cls: "life-os-edit-theme" });
     themeRow.createSpan({ text: "Theme (pages without an area or their own colour):" });
@@ -1319,12 +1276,6 @@ class LifeOSHomeView extends ItemView {
       b.type = "button";
       this.registerDomEvent(b, "click", onClick);
     };
-    button("+ Tab", async () => {
-      const id = await this.plugin.addTab("New tab");
-      this.activeScreen = id;
-      this.renamingTab = id;
-      this.render(true);
-    });
     button("Widgets panel", () => void this.plugin.openPalette());
     button("Open layout note", async () => { await this.plugin.saveLayout(); void this.openPath(LAYOUT_PATH); });
     button("Reset to defaults", () => {
@@ -1678,7 +1629,8 @@ class LifeOSHomeView extends ItemView {
       this.render(true);
     });
     const nav = rail.createEl("nav", { cls: "life-os-nav" });
-    for (const tab of this.layout.tabs) {
+    if (this.plugin.editing) this.renderTabEditor(nav);
+    else for (const tab of this.layout.tabs) {
       if (!this.plugin.tabShown(tab)) continue;
       const active = this.activeScreen === tab.id;
       const own = !!(tab.area || tab.color);
@@ -1692,7 +1644,6 @@ class LifeOSHomeView extends ItemView {
         this.render(true);
         this.plugin.refreshPalettes();
       });
-      if (this.plugin.editing) makeDropTarget(this, this.plugin, button, (drag) => void this.plugin.moveWidget(drag.id, tab.id, null, drag.fromTab));
     }
     // On a narrow screen the tabs are one row that scrolls sideways: fade the edge that has more tabs past it,
     // and bring the open tab into view.
@@ -1711,6 +1662,190 @@ class LifeOSHomeView extends ItemView {
     const localIcon = local.createSpan();
     setIcon(localIcon, "hard-drive");
     local.createSpan({ text: "Local vault" });
+  }
+
+  // Edit mode: the side panel is where you change the tabs. Drag a row to reorder, click its icon to change it, rename or
+  // delete it, add a tab. A widget dropped on a row goes to that tab.
+  renderTabEditor(nav) {
+    const plugin = this.plugin, theme = this.layout.theme || normalizeTheme(null);
+    const open = (id) => { this.activeScreen = id; this.render(true); plugin.refreshPalettes(); };
+    const button = (parent, cls, part, icon, label, run) => {
+      const b = parent.createEl("button", { cls, attr: { type: "button", "aria-label": label, title: label, "data-part": part } });
+      setIcon(b, icon);
+      b.addEventListener("click", run);
+      return b;
+    };
+    for (const tab of this.layout.tabs) {
+      const off = !plugin.tabShown(tab), active = this.activeScreen === tab.id, own = !!(tab.area || tab.color);
+      const row = nav.createDiv({ cls: `life-os-nav-edit${active ? " is-active" : ""}${off ? " is-off" : ""}`, attr: { "data-tab": tab.id, ...(own ? { "data-own-color": "" } : {}), style: `--tab-accent:${tabAccent(theme, tab)}` } });
+      const grip = button(row, "clickable-icon life-os-nav-grip", "grip", "grip-vertical", `Move ${tab.label}: drag, or press the up and down arrow keys`, () => {});
+      grip.setAttribute("data-ignore-swipe", "true"); // or Obsidian opens its sidebar on a phone
+      grip.addEventListener("keydown", (event) => {
+        const step = event.key === "ArrowUp" ? -1 : event.key === "ArrowDown" ? 1 : 0;
+        if (!step) return;
+        event.preventDefault();
+        this.moveTabTo(tab.id, this.layout.tabs.indexOf(tab) + step);
+      });
+      const now = tab.icon || TAB_ICONS[tab.id] || AREA_ICONS[tab.area] || "layout-grid", picking = this.iconTab === tab.id;
+      const icon = button(row, `clickable-icon life-os-nav-icon${picking ? " is-open" : ""}`, "icon", now, `Change the icon of ${tab.label}`, () => { this.iconTab = picking ? null : tab.id; this.render(true); });
+      icon.setAttribute("aria-expanded", String(picking));
+      if (this.renamingTab === tab.id) this.renderTabName(row, tab);
+      else {
+        const name = row.createEl("button", { cls: "life-os-nav-name", text: tab.label, attr: { type: "button", "data-part": "name", "aria-current": active ? "page" : "false", title: tab.label } });
+        if (off) {
+          name.createSpan({ cls: "life-os-nav-off", text: "off" });
+          row.setAttribute("title", name.title = tab.area ? `The ${plugin.areaName(tab.area)} area is switched off: switch it on under Areas to see this tab.` : "Hidden while the AI module is removed (Optional modules on Setup).");
+        } else name.addEventListener("click", () => open(tab.id));
+        button(row, "clickable-icon life-os-nav-act", "rename", "pencil", `Rename ${tab.label}`, () => { this.renamingTab = tab.id; this.iconTab = null; this.render(true); });
+        button(row, "clickable-icon life-os-nav-act", "delete", "x", `Delete ${tab.label} (its widgets go back to the Widgets panel)`, () => {
+          if (window.confirm(`Delete the tab "${tab.label}"? Its widgets go back to the Widgets panel.`)) void plugin.deleteTab(tab.id);
+        });
+      }
+      this.makeTabMovable(row, tab);
+      makeDropTarget(this, plugin, row, (drag) => void plugin.moveWidget(drag.id, tab.id, null, drag.fromTab));
+      if (picking) {
+        const icons = nav.createDiv({ cls: "life-os-nav-icons", attr: { role: "group", "aria-label": `Icon of ${tab.label}` } });
+        for (const id of PAGE_ICONS) {
+          const pick = icons.createEl("button", { cls: id === now ? "clickable-icon is-active" : "clickable-icon", attr: { type: "button", "aria-label": id, title: id } });
+          setIcon(pick, id);
+          pick.addEventListener("click", () => { this.iconTab = null; void plugin.setTabIcon(tab.id, id); });
+        }
+        icons.addEventListener("keydown", (event) => { if (event.key === "Escape") { event.stopPropagation(); this.iconTab = null; this.render(true); } });
+        window.requestAnimationFrame(() => icons.scrollIntoView({ block: "nearest" }));
+      }
+    }
+    const add = (text, icon, title, run) => {
+      const b = nav.createEl("button", { cls: "life-os-nav-add", attr: { type: "button", title } });
+      setIcon(b.createSpan(), icon);
+      b.createSpan({ text });
+      b.addEventListener("click", run);
+      return b;
+    };
+    add("Tab", "plus", "Add an empty tab", async () => {
+      const id = await plugin.addTab("New tab");
+      this.activeScreen = this.renamingTab = id;
+      this.iconTab = null;
+      this.render(true);
+      plugin.refreshPalettes();
+    });
+    // Standard pages belong to the built-in workflows: one you deleted can always be added back here.
+    const missing = DEFAULT_LAYOUT.tabs.filter((std) => !this.layout.tabs.some((tab) => tab.id === std.id) && (std.id !== "ai" || plugin.aiOn()));
+    if (missing.length) nav.createDiv({ cls: "life-os-nav-note", text: "Standard tabs you removed" });
+    for (const std of missing) add(std.label, std.icon || TAB_ICONS[std.id] || AREA_ICONS[std.area] || "layout-grid", `Add ${std.label} back with its standard widgets`, () => void plugin.restoreTab(std.id)).addClass("is-standard");
+  }
+
+  // The name of a tab as a text box in its row. Enter or a click elsewhere saves, Escape leaves it as it was.
+  renderTabName(row, tab) {
+    const input = row.createEl("input", { cls: "life-os-nav-input", attr: { type: "text", "aria-label": "Tab name", enterkeyhint: "done", autocomplete: "off" } });
+    const doc = input.ownerDocument, draft = this.nameDraft?.id === tab.id ? this.nameDraft : null;
+    input.value = draft?.value ?? tab.label;
+    let finished = false, pressed = false;
+    const press = () => { pressed = true; }, release = () => { pressed = false; };
+    doc.addEventListener("pointerdown", press, true);
+    doc.addEventListener("pointerup", release, true);
+    const off = () => {
+      finished = true;
+      doc.removeEventListener("pointerdown", press, true);
+      doc.removeEventListener("pointerup", release, true);
+    };
+    const finish = (save) => {
+      if (finished) return;
+      off();
+      if (this.renamingTab === tab.id) this.renamingTab = null;
+      const value = input.value.trim(), changed = save && value && value !== tab.label;
+      input.removeClass("life-os-nav-input"); // the page may be drawn again
+      if (changed) void this.plugin.renameTab(tab.id, value);
+      else if (input.isConnected) this.render(true);
+    };
+    input.addEventListener("keydown", (event) => {
+      if (event.isComposing) return;
+      if (event.key === "Enter") finish(true);
+      if (event.key === "Escape") { event.stopPropagation(); finish(false); }
+    });
+    // A click elsewhere ends the name and still does what it was for: draw the page again after that click, not before.
+    input.addEventListener("blur", () => {
+      if (this.redrawing) return off();
+      if (!finished && this.renamingTab === tab.id) this.renamingTab = null;
+      const end = () => window.setTimeout(() => finish(true), 0);
+      if (pressed) doc.addEventListener("pointerup", end, { capture: true, once: true }); else end();
+    });
+    input.addEventListener("focus", () => { if (draft) input.setSelectionRange(...draft.at); else input.select(); }, { once: true });
+  }
+
+  moveTabTo(id, index) {
+    const others = this.layout.tabs.filter((t) => t.id !== id);
+    if (index < 0 || index > others.length) return;
+    void this.plugin.moveTab(id, others[index]?.id ?? null);
+  }
+
+  // Drag a tab up or down the side panel: with a mouse by its row, on a touch screen by its grip (the rest scrolls).
+  makeTabMovable(row, tab) {
+    row.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || this.tabDrag || event.target.closest("input, .life-os-nav-act")) return;
+      if (event.pointerType !== "mouse" && !event.target.closest(".life-os-nav-grip")) return;
+      const nav = row.parentElement, doc = row.ownerDocument, zoom = this.plugin.appScale();
+      const rail = nav.closest(".life-os-rail"), scroller = rail.scrollHeight > rail.clientHeight + 1 && getComputedStyle(rail).overflowY !== "visible" ? rail : this.contentEl;
+      let rows = null, from = 0, to = 0, size = 0, start = 0, y = event.clientY, timer = 0;
+      const local = () => (y - nav.getBoundingClientRect().top) / zoom; // the pointer's place in the list, also while it scrolls
+      const place = () => {
+        const by = local() - start, mid = rows[from].mid + by;
+        to = from;
+        rows.forEach((r, i) => { if (i < from && mid < r.mid) to--; if (i > from && mid > r.mid) to++; });
+        rows.forEach((r, i) => { r.el.style.transform = i === from ? `translateY(${by}px)` : i > from && i <= to ? `translateY(${-size}px)` : i < from && i >= to ? `translateY(${size}px)` : ""; });
+      };
+      const scroll = () => {
+        const box = this.contentEl.getBoundingClientRect(), edge = 36; // the part of the app you can see
+        const by = y < box.top + edge ? -8 : y > box.bottom - edge ? 8 : 0;
+        if (by) { const was = scroller.scrollTop; scroller.scrollTop += by; if (scroller.scrollTop !== was) place(); }
+        timer = window.requestAnimationFrame(scroll);
+      };
+      const begin = () => {
+        const was = row.offsetTop;
+        nav.querySelector(".life-os-nav-icons")?.remove(); // an open icon list would be in the way
+        this.iconTab = null;
+        const list = [...nav.querySelectorAll(".life-os-nav-edit")];
+        rows = list.map((el) => ({ el, mid: el.offsetTop + el.offsetHeight / 2 }));
+        from = to = list.indexOf(row);
+        size = list.length > 1 ? Math.abs(list[1].offsetTop - list[0].offsetTop) : row.offsetHeight;
+        start = (event.clientY - nav.getBoundingClientRect().top) / zoom - (was - row.offsetTop); // the row stays under the pointer
+        nav.addClass("is-sorting");
+        row.addClass("is-lifted");
+        try { row.setPointerCapture(event.pointerId); } catch (error) { /* the pointer is gone */ }
+        timer = window.requestAnimationFrame(scroll);
+      };
+      const move = (e) => {
+        if (e.pointerId !== event.pointerId) return;
+        y = e.clientY;
+        if (!rows) { if (Math.abs(y - event.clientY) < 5) return; begin(); }
+        e.preventDefault();
+        place();
+      };
+      const stop = () => {
+        this.tabDrag = null;
+        window.cancelAnimationFrame(timer);
+        doc.removeEventListener("pointermove", move);
+        doc.removeEventListener("pointerup", up);
+        doc.removeEventListener("pointercancel", cancel);
+        doc.removeEventListener("keydown", key, true);
+        nav.removeClass("is-sorting");
+        row.removeClass("is-lifted");
+        for (const r of rows ?? []) r.el.style.transform = "";
+      };
+      const end = (save) => {
+        const moved = rows && save && to !== from;
+        stop();
+        if (moved) this.moveTabTo(tab.id, to);
+        else if (rows || this.redrawLater) this.render(true);
+      };
+      const up = (e) => { if (e.pointerId === event.pointerId) end(true); };
+      const cancel = (e) => { if (e.pointerId === event.pointerId) end(false); };
+      const key = (e) => { if (e.key === "Escape" && rows) { e.preventDefault(); e.stopPropagation(); end(false); } };
+      this.tabDrag = { stop };
+      doc.addEventListener("pointermove", move);
+      doc.addEventListener("pointerup", up);
+      doc.addEventListener("pointercancel", cancel);
+      doc.addEventListener("keydown", key, true);
+    });
   }
 
   renderTopbar(parent) {
@@ -6029,6 +6164,7 @@ module.exports = class LifeOSPlugin extends Plugin {
   async setEditing(on) {
     if (on && !this.editing) this.rightWasCollapsed = Boolean(this.app.workspace.rightSplit?.collapsed);
     this.editing = on;
+    if (!on) for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) if (leaf.view instanceof LifeOSHomeView) leaf.view.renamingTab = leaf.view.iconTab = null;
     // On a phone the Widgets panel would cover the whole page (and Configure's Areas): it opens from its button only.
     const narrow = Platform.isPhone || (activeWindow?.innerWidth ?? 1000) < 700;
     if (on && !narrow) {
