@@ -10,7 +10,7 @@ The plugin is made for the EX3C Agenda vault (https://github.com/Higher-dimentio
 ## What the plugin expects in the vault
 - `Meta/EX3C Agenda Layout.md`: the tabs and their widgets (made on first use, edited with Configure).
 - `Meta/EX3C Agenda Config.md`: daily questions, habits and folders.
-- `Meta/widgets/*.js`: your own widgets (optional).
+- `Meta/widgets/*.js`: custom widgets (optional).
 - Dataview with JavaScript queries on: the widgets are DataviewJS views.
 - `Meta/views/<name>.js`: stubs that let notes embed a widget with `dv.view("Meta/views/<name>")`. A file there that is not a stub is your own copy and runs instead of the built-in code.
 

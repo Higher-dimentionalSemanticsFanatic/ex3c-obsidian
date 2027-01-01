@@ -12,7 +12,7 @@ const rows = await new (Object.getPrototypeOf(async function () {}).constructor)
 // When the three required sections are done, Finish sets status: done and the banner on Home goes away.
 const REQUIRED = [0, 1, 2];
 const SECTIONS = [0, 1, 2, 3, 4].filter(t => REQUIRED.includes(t) || rows.some(r => r.tier === t));
-const tiers = { 0: "Tier 0: the app", 1: "Tier 1: make it yours", 2: "Tier 2: the practice", 3: "Tier 3: AI in the vault (optional)", 4: "Tier 4: browser and web (optional)" };
+const tiers = { 0: "Plugins and settings", 1: "Personalise", 2: "Daily routine", 3: "AI (optional)", 4: "Web browser (optional)" };
 const optional = t => !REQUIRED.includes(t);
 const passing = t => rows.filter(r => r.tier === t && !r.opt).every(r => r.ok);
 const marked = new Set((Array.isArray(cur.setup_sections_done) ? cur.setup_sections_done : []).map(Number));

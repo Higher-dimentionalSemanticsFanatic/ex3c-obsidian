@@ -2,7 +2,7 @@
 // Shows the term, the exam countdown and every lecture note of this course (notes whose course property links here)
 // with its recall questions and open Unclear items. Two buttons:
 // - New lecture note: makes "<date> <topic>.md" next to the course from the lecture template and lists it under Lectures.
-// - Plan backwards from the exam: two review steps per lecture, spread over the weeks before the exam (answer the
+// - Schedule exam review: two review steps per lecture, spread over the weeks before the exam (answer the
 //   recall questions first, then reread), written under ## Exam prep after you confirm. Undo puts it back.
 let page = input?.path ? dv.page(input.path) : dv.current();
 const obs = (() => { try { return require("obsidian"); } catch (e) { return {}; } })();
@@ -109,7 +109,23 @@ async function render() {
   page = dv.page(page.file.path) ?? page; // fresh index data after our own writes
   const exam = str(page.exam), ts = str(page["term-start"]), te = str(page["term-end"]);
   const head = h("div", { class: "crs-head" }, root);
-  h("span", {}, head, `Term ${dmy(ts)} to ${dmy(te)}`);
+  // the term: picked from the academic year (term-start and term-end then follow it), or dates typed by hand
+  const ex3c = app.plugins.plugins["ex3c-agenda"], years = ex3c?.studyYears?.() ?? [];
+  if (years.length) {
+    const cur = ex3c.studyTermOf(page, years);
+    const sel = h("select", { "aria-label": "Term of this course" }, head);
+    h("option", { value: "" }, sel, page.term && !cur ? `${page.term} (not in an academic year)` : "No term: dates by hand");
+    for (const y of years) for (const t of y.terms) {
+      const o = h("option", { value: `${y.path}|${t.name}` }, sel, `${t.name}, ${y.label}`);
+      if (cur && cur.year.path === y.path && cur.name === t.name) o.selected = true;
+    }
+    sel.addEventListener("change", async () => {
+      const [yp, name] = sel.value.split("|"), t = years.find(y => y.path === yp)?.terms.find(t => t.name === name);
+      const f = app.vault.getAbstractFileByPath(page.file.path);
+      await app.fileManager.processFrontMatter(f, fm => { if (t) { fm.term = t.name; fm["term-start"] = t.start; fm["term-end"] = t.end; } else delete fm.term; });
+    });
+    h("span", { class: "crs-sub" }, head, `${dmy(ts)} to ${dmy(te)}`);
+  } else h("span", {}, head, `Term ${dmy(ts)} to ${dmy(te)}`);
   if (exam) { const d = days(TODAY, exam); h("span", { class: `crs-chip${d <= 21 ? " is-soon" : ""}` }, head, d >= 0 ? `Exam ${dmy(exam)}, in ${d} day${d === 1 ? "" : "s"}` : `Exam was ${dmy(exam)}`); }
   else h("span", { class: "crs-chip" }, head, "No exam date yet (set exam: YYYY-MM-DD)");
   if (page["hours-per-week"]) h("span", { class: "crs-sub" }, head, `${page["hours-per-week"]}h a week`);
@@ -131,14 +147,14 @@ async function render() {
     a.addEventListener("click", () => app.workspace.openLinkText(p.file.path, "", false));
     h("td", { class: q ? "" : "is-missing" }, tr, q ? String(q) : "none yet");
     h("td", {}, tr, unclear ? `${unclear} open` : "");
-    h("td", {}, tr, planned ? `${planned} planned` : "");
+    h("td", {}, tr, planned ? `${planned} scheduled` : "");
   }
   if (!lectures.length) h("p", { class: "crs-sub" }, root, "No lecture notes yet. Use New lecture note.");
 
   const bar = h("div", { class: "crs-bar" }, root);
   const nl = h("button", {}, bar, "New lecture note");
   nl.addEventListener("click", newLecture);
-  const pb = h("button", { class: "mod-cta" }, bar, "Plan backwards from the exam");
+  const pb = h("button", { class: "mod-cta" }, bar, "Schedule exam review");
   pb.addEventListener("click", () => planBackwards(info, exam));
   let u = null; try { u = JSON.parse(localStorage.getItem(UNDO_KEY) || "null"); } catch (e) {}
   if (u?.items?.some(it => it.path === page.file.path)) {

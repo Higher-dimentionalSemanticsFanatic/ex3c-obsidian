@@ -34,12 +34,12 @@ for (const x of list.slice(0, SHOW)) {
   const before = new Date(`${x.next}T12:00:00`); before.setDate(before.getDate() - 7);
   const plan = iso(before < today ? today : before);
   const has = x.p.file.tasks.some(t => !t.completed && /present|gift|cadeau/i.test(t.text) && String(t.text).includes(x.next));
-  const b = row.createEl("button", { text: has ? "Present ✓" : "Present", attr: { title: has ? "A present task for this birthday is in their note" : `Adds "- [ ] Present for ${x.p.file.name} ⏳ ${plan} 📅 ${x.next}" to their note` } });
+  const b = row.createEl("button", { text: has ? "Present task ✓" : "+ Present task", attr: { title: has ? "A present task for this birthday is in their note" : `Adds "- [ ] Present for ${x.p.file.name} ⏳ ${plan} 📅 ${x.next}" to their note` } });
   if (has) b.disabled = true;
   else b.addEventListener("click", async () => {
     const f = app.vault.getAbstractFileByPath(x.p.file.path);
     await app.vault.process(f, d => `${d.trimEnd()}\n- [ ] Present for ${x.p.file.name} ⏳ ${plan} 📅 ${x.next}\n`);
-    b.textContent = "Present ✓"; b.disabled = true;
+    b.textContent = "Present task ✓"; b.disabled = true;
   });
 }
 if (list.length > SHOW) root.createEl("div", { cls: "bday-sub", text: `and ${list.length - SHOW} more in the coming year.` });

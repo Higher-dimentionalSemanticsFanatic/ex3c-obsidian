@@ -1,5 +1,5 @@
 // Typed quick capture. Usage: await dv.view("Meta/views/capture")
-// Type a task the way you would say it; the words that mean a date, time, length, priority, project, person,
+// Type a task the way you would say it; the words that mean a date, time, duration, priority, project, person,
 // price or repeat become Obsidian Tasks fields, and the rest is the task text. A live preview shows the line
 // before it is written. Tasks go to 08 Tasks/Tasks.md under ## Inbox, or into a project note under ## Inline tasks.
 const INBOX = { path: "08 Tasks/Tasks.md", heading: "## Inbox" };
@@ -54,9 +54,19 @@ function parse(input) {
   const low = i => (toks[i] || "").toLowerCase().replace(/[,;]$/, "").replace(/\.$/, "");
   // a date starting at toks[i]: [isoDate, tokensUsed] or null. loose = after a word like due, do or start, where
   // short forms such as "1-3" and "sun" are dates too; on their own they stay text
-  const dateAt = (i, loose) => {
+  const dateAt = (i, loose, due = false) => {
     const w = low(i), w2 = low(i + 1);
     if (["today", "tonight"].includes(w)) return [iso(base), 1];
+    // "week 5", "wk5": week 5 of the term you are in, or of the next term once it is over; Monday, or Friday after due/by
+    const wk = w.match(/^(?:week|wk)(\d{1,2})$/) ?? (/^(week|wk)$/.test(w) && /^\d{1,2}$/.test(w2) ? [w, w2] : null);
+    const sy = wk && app.plugins.plugins["ex3c-agenda"];
+    if (sy?.studyYears) {
+      const now = iso(base), years = sy.studyYears();
+      // the first term, from the current one on, whose week n is not over yet
+      const week = years.flatMap(y => y.terms.map(t => ({ y, t }))).filter(x => x.t.end >= now)
+        .map(x => sy.studyTermWeeks(x.y, x.t).find(w => w.n === Number(wk[1]) && !w.brk)).find(w => w && iso(addDays(new Date(`${w.monday}T12:00:00`), 6)) >= now);
+      if (week) return [iso(addDays(new Date(`${week.monday}T12:00:00`), due ? 4 : 0)), wk[0] === w && w2 === wk[1] ? 2 : 1];
+    }
     if (["tomorrow", "tmr", "tmrw"].includes(w)) return [iso(addDays(base, 1)), 1];
     const toNextMonday = ((8 - base.getDay()) % 7) || 7;
     if (w === "next" && w2 === "week") return [iso(addDays(base, toNextMonday)), 2];
@@ -85,7 +95,7 @@ function parse(input) {
     else if (bare && !m[2] && hh >= 1 && hh <= 6) hh += 12; // "at 5" means 17:00
     return hh < 24 && mm < 60 ? hh * 60 + mm : null;
   };
-  // a length starting at toks[i]: [minutes, tokensUsed]. 30m, 1h, 1h30, 1.5h, 90min, "2 h", "45 min", "1 hour"
+  // a duration starting at toks[i]: [minutes, tokensUsed]. 30m, 1h, 1h30, 1.5h, 90min, "2 h", "45 min", "1 hour"
   const lenAt = i => {
     const w = low(i), m = w.match(/^(\d+(?:[.,]\d+)?)(?:h|hr|hrs|hours?)(?:(\d{1,2})m?)?$|^(\d+)(?:m|min|mins|minutes?)$/);
     if (m) return [m[3] ? Number(m[3]) : Math.round(parseFloat(m[1].replace(",", ".")) * 60 + Number(m[2] || 0)), 1];
@@ -133,7 +143,7 @@ function parse(input) {
     if (/^".*"$/.test(raw)) { out.text.push(raw.slice(1, -1)); continue; }
     // dates after a word: "do fri" (⏳), "due 24-10" / "by fri" (📅), "start 1-11" (🛫)
     const kd = DO.includes(w) ? "date" : DUE.includes(w) ? "due" : START.includes(w) ? "startDate" : null;
-    if (kd && dateAt(i + 1, true)) { const [d, n] = dateAt(i + 1, true); out[kd] = d; i += n; continue; }
+    if (kd && dateAt(i + 1, true, kd === "due")) { const [d, n] = dateAt(i + 1, true, kd === "due"); out[kd] = d; i += n; continue; }
     // repeat on weekdays: "every mon wed fri", "every mon-fri", "every tue and thu"
     if (w === "every" && daysAt(i + 1)) {
       let j = i + 1, got;
@@ -160,7 +170,7 @@ function parse(input) {
       continue;
     }
     if (["until", "till"].includes(w) && out.start !== undefined && clockOf(n1, true) !== null) { out.end = clockOf(n1, true); i++; continue; }
-    // length: 30m, 1h30, "2 h", "45 min"; "1h 30m" adds up; "for 2 h" and "est 2h" too
+    // duration: 30m, 1h30, "2 h", "45 min"; "1h 30m" adds up; "for 2 h" and "est 2h" too
     const lk = ["for", "est", "takes"].includes(w) && lenAt(i + 1) ? 1 : 0;
     const ln = lenAt(i + lk);
     if (ln) { out.est = (wasLen ? out.est || 0 : 0) + ln[0]; i += lk + ln[1] - 1; lastLen = true; continue; }
@@ -325,19 +335,19 @@ h("p", { style: "margin:4px 0" }, help, "Type the words, or click any example to
 // An example is [shown text, text to insert]; a string inserts itself.
 const TOMORROW_ISO = iso(addDays(today(), 1));
 const ROWS = [
-  ["Do on (plan)", ["today", "tomorrow", "fri", "next mon", "in 3 days", "24-10", "do 1-11"], "", [`⏳ ${TOMORROW_ISO}`], "scheduled"],
+  ["Scheduled", ["today", "tomorrow", "fri", "next mon", "in 3 days", "24-10", "do 1-11"], "", [`⏳ ${TOMORROW_ISO}`], "the day you do it"],
   ["Deadline", ["due fri", "by 24-10", "deadline 1-11-2026"], "", [`📅 ${TOMORROW_ISO}`], "due"],
-  ["Start", ["start mon", "from 24-10"], "hidden until then", [`🛫 ${TOMORROW_ISO}`], "start"],
+  ["Start", ["start mon", "from 24-10"], "hidden until then", [`🛫 ${TOMORROW_ISO}`], ""],
   ["Time", ["14:00", "2pm", "9:30-11", "2-4pm", "at 14", "from 9 to 11"], "", ["10:00 - 11:00"], "at the start; today if no day"],
-  ["Length", ["30m", "1h30", "2 h", "45 min", "for 1 hour"], "", ["[est:: 30m]"], ""],
+  ["Duration", ["30m", "1h30", "2 h", "45 min", "for 1 hour"], "", ["[est:: 30m]"], ""],
   ["Priority", [["!", "!"], ["!!", "!!"], "!low", "prio high", "prio low"], "! high, !! urgent", ["🔺", "⏫", "🔼", "🔽", "⏬"], "urgent to lowest"],
-  ["Price", ["12 eur", "price 12", "12.50", "12,50", "€12"], "price of one", [["[price:: 12]", "[price:: ]"]], ""],
+  ["Price", ["12 eur", "price 12", "12.50", "12,50", "€12"], "unit price", [["[price:: 12]", "[price:: ]"]], ""],
   ["Quantity", ["x3", "qty 3", "3 pcs"], "", [["[qty:: 3]", "[qty:: ]"]], ""],
   ["Project", [["@name", "@"], ["project name", "project "]], "a project note's name", [["#project/name", "#project/"]], "and goes into that note"],
   ["Person", [["+name", "+"], ["with name", "with "]], "keeps the words", [["#p/name", "#p/"]], ""],
   ["Area", [...AREA_KEYS.map(k => `#${k}`), `area ${AREA_KEYS[0] || "work"}`], "", AREA_KEYS.map(k => `#${k}`), ""],
   ["Repeat", ["every week", "every 2 days", "every monday", "every weekday", "every mon wed fri"], "several days without every: one task per day", ["🔁 every week"], ""],
-  ["Your own field", [["shop:: ikea", "shop:: "], ["link:: https://…", "link:: https://"]], "any name you make up, then :: and the value", [["[shop:: ikea]", "[shop:: ]"], ["[link:: https://…]", "[link:: https://]"]], "the purchases list shows and sorts by them"],
+  ["Custom property", [["shop:: ikea", "shop:: "], ["link:: https://…", "link:: https://"]], "any name you make up, then :: and the value", [["[shop:: ikea]", "[shop:: ]"], ["[link:: https://…]", "[link:: https://]"]], "the purchases list shows and sorts by them"],
 ];
 // put text into the box at the cursor; the cursor lands where the value goes (in [price:: ] before the ], on a date: the date selected)
 function insert(text) {
@@ -374,7 +384,7 @@ for (const [name, typed, typedNote, syntax, syntaxNote] of ROWS) {
   const t1 = h("td", {}, tr); codes(t1, typed); if (typedNote) h("span", { class: "qc-note" }, t1, ` ${typedNote}`);
   const t2 = h("td", {}, tr); codes(t2, syntax); if (syntaxNote) h("span", { class: "qc-note" }, t2, ` ${syntaxNote}`);
 }
-help.insertAdjacentHTML("beforeend", `<p>Words in "quotes" always stay text, for example <code>"Friday meeting notes"</code>. On their own, <code>1-3</code> and <code>sun</code> stay text; write <code>do 1-3</code> or <code>on sun</code> for a date. To change a task later, right-click it in the planner (on a phone: press and hold it, then let go) and pick <b>Edit task</b>, or put the cursor on it in a note and run <b>Tasks: Create or edit task</b>. Its Fields section sets the length, price, shop, link and your own fields.</p>`);
+help.insertAdjacentHTML("beforeend", `<p>Words in "quotes" always stay text, for example <code>"Friday meeting notes"</code>. On their own, <code>1-3</code> and <code>sun</code> stay text; write <code>do 1-3</code> or <code>on sun</code> for a date. To change a task later, click the value you want to change (its date, duration, price, shop), or the <b>+</b> beside the task for all its properties. That works in every list here and on the task line in a note.</p>`);
 const addedBox = h("div", {}, root);
 
 const linesOf = () => ta.value.split("\n").map(s => s.trim()).filter(Boolean);
@@ -386,18 +396,18 @@ function showPreview() {
     const row = h("div", { class: "qc-row" }, preview);
     const chip = (k, v) => { const c = h("span", { class: "qc-chip" }, row); h("b", {}, c, `${k} `); c.appendChild(document.createTextNode(v)); };
     if (p.startDate) chip("Start", dmy(p.startDate));
-    if (p.dates) chip("Do", p.dates.map(dmy).join(", "));
-    else if (p.date) chip("Do", dmy(p.date));
+    if (p.dates) chip("Scheduled", p.dates.map(dmy).join(", "));
+    else if (p.date) chip("Scheduled", dmy(p.date));
     if (p.start !== undefined) chip("Time", `${clock(p.start)} - ${clock(p.end)}`);
     if (p.due) chip("Due", dmy(p.due));
-    if (p.est) chip("Length", p.est >= 60 ? `${Math.floor(p.est / 60)}h${p.est % 60 ? ` ${p.est % 60}m` : ""}` : `${p.est}m`);
+    if (p.est) chip("Duration", p.est >= 60 ? `${Math.floor(p.est / 60)}h${p.est % 60 ? ` ${p.est % 60}m` : ""}` : `${p.est}m`);
     if (p.pri) chip("Priority", p.pri);
     if (p.project) chip("Project", p.project.name);
     if (p.person) chip("Person", p.person.name);
     if (p.price) chip("Price", `€${p.price}${p.qty ? ` x${p.qty}` : ""}`);
-    else if (p.qty) chip("Qty", p.qty);
+    else if (p.qty) chip("Quantity", p.qty);
     if (p.repeat) chip("Repeats", p.repeat);
-    for (const f of p.fields) chip("Field", f.slice(1, -1));
+    for (const f of p.fields) chip("Custom", f.slice(1, -1));
     chip("Goes to", p.target.label);
     for (const l of p.lines) h("div", { class: "qc-line" }, preview, l);
     for (const n of p.notes) h("div", { class: "qc-help" }, preview, n);
