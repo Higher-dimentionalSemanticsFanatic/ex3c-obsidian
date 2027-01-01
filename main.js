@@ -474,7 +474,7 @@ const WIDGETS = [
  {
   "id": "home.signals",
   "label": "Check-in statistics",
-  "desc": "Days with scores and the average daily question score over 7, 30 or 90 days.",
+  "desc": "Scored days and mean effort over 7, 30 or 90 days.",
   "from": "Home"
  },
  {
@@ -527,8 +527,8 @@ const WIDGETS = [
  },
  {
   "id": "review.effort",
-  "label": "Daily question scores",
-  "desc": "Bars of each day's average score for 7, 30, or 90 days, with a values table.",
+  "label": "Daily effort",
+  "desc": "Effort bars for 7, 30, or 90 days, with a values table.",
   "from": "Review"
  },
  {
@@ -1419,8 +1419,8 @@ class LifeOSHomeView extends ItemView {
     const signals = parent.createEl("section", { cls: "life-os-signals" });
     const model = this.getAnalytics();
     signals.createEl("h2", { text: "Check-in statistics" });
-    signals.createEl("p", { text: `${model.scored} scored days in ${this.analyticsDays} days · ${model.average === null ? "No scores yet" : `${model.average.toFixed(1)} / 10 average daily score`}. Missing days are not zero.${this.includeExamples ? " Example notes included." : " Example notes excluded."}` });
-    if (this.tabWith("review.effort")) this.addButton(signals, { icon: "chart-line", label: "Open Review", description: "Daily question scores, habit tracker and life areas.", onClick: () => this.goToWidget("review.effort") });
+    signals.createEl("p", { text: `${model.scored} scored days in ${this.analyticsDays} days · ${model.average === null ? "No effort scores yet" : `${model.average.toFixed(1)} / 10 mean daily effort`}. Missing days are not zero.${this.includeExamples ? " Example notes included." : " Example notes excluded."}` });
+    if (this.tabWith("review.effort")) this.addButton(signals, { icon: "chart-line", label: "Open Review", description: "Daily effort, habit tracker and life areas.", onClick: () => this.goToWidget("review.effort") });
   }
 
   renderPrinciple(parent) {
@@ -1522,10 +1522,10 @@ class LifeOSHomeView extends ItemView {
     const section = parent.createEl("section", { cls: "life-os-analytics" });
     const heading = section.createDiv({ cls: "life-os-analytics-heading" });
     const copy = heading.createDiv();
-    copy.createEl("h2", { text: only ? { effort: "Daily question scores", areas: "Life areas", habits: "Habit tracker" }[only] : "Trends" });
+    copy.createEl("h2", { text: only ? { effort: "Daily effort", areas: "Life areas", habits: "Habit tracker" }[only] : "Trends" });
     copy.createEl("p", { text: this.includeExamples
       ? "Example notes included: these charts may hold example data."
-      : "Daily question scores and habits. Blank days mean no data, not zero." });
+      : "Recorded effort and habits. Blank days mean no data, not zero." });
     const controls = heading.createDiv({ cls: "life-os-chart-controls" });
     for (const count of [7, 30, 90]) {
       const button = controls.createEl("button", {
@@ -1544,10 +1544,10 @@ class LifeOSHomeView extends ItemView {
     const grid = section.createDiv({ cls: "life-os-chart-grid" });
     if (!only || only === "effort") {
     const effort = grid.createDiv({ cls: "life-os-chart-card life-os-effort-chart" });
-    effort.createEl("h3", { text: "Daily question scores" });
+    effort.createEl("h3", { text: "Daily effort" });
     effort.createEl("strong", { cls: "life-os-chart-number", text: model.average === null ? "No scores yet" : `${model.average.toFixed(1)} / 10` });
     effort.createEl("p", { text: `${model.scored} scored days · mean of recorded daily questions` });
-    const plot = effort.createDiv({ cls: "life-os-effort-plot", attr: { role: "list", "aria-label": "Daily question scores" } });
+    const plot = effort.createDiv({ cls: "life-os-effort-plot", attr: { role: "list", "aria-label": "Daily effort scores" } });
     for (const day of model.days) {
       const label = `${dmy(day.date)}: ${day.score === null ? "No score recorded" : `${day.score.toFixed(1)} out of 10`}`;
       const column = plot.createDiv({ cls: "life-os-effort-column", attr: { role: "listitem", "aria-label": label, title: label } });
@@ -1569,7 +1569,7 @@ class LifeOSHomeView extends ItemView {
     const table = details.createEl("table", { cls: "life-os-chart-table" });
     const header = table.createEl("thead").createEl("tr");
     header.createEl("th", { text: "Date", attr: { scope: "col" } });
-    header.createEl("th", { text: "Score (1 to 10)", attr: { scope: "col" } });
+    header.createEl("th", { text: "Effort (1 to 10)", attr: { scope: "col" } });
     const body = table.createEl("tbody");
     for (const day of model.days) {
       const row = body.createEl("tr");
