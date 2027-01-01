@@ -8,7 +8,7 @@ const MODULES = [
     after: "CLAUDE.md still mentions the add-on; remove those lines when you edit it next." },
   { id: "retreats", label: "Personal retreats", desc: "The quarterly retreat notes, their template, guide and AI prompts.",
     paths: ["02 Retreats", "Templates/Personal Retreat.md", "Guide/04 Workflow - Personal Retreat.md", "Prompts/04 Retreat Prep.md", "Prompts/05 Retreat Facilitation.md"],
-    after: "The Wheel of life widget and the Retreat buttons will show nothing to open; take them off in Configure." },
+    after: "The Life areas widget and the Retreat buttons will show nothing to open; take them off in Configure." },
   { id: "writing", label: "Writing boards", desc: "Posts, Video scripts and Reviews: their folders, boards, templates, guide and prompt.",
     paths: ["06 Writing", "Templates/Post.md", "Templates/Video Script.md", "Templates/Review.md", "Guide/09 Workflow - Writing.md", "00 Dashboards/Boards.md", "Prompts/10 Writing Pipeline.md"],
     plugins: ["obsidian-kanban"], follows: true,
