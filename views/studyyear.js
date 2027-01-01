@@ -236,7 +236,7 @@ function grid(box, year, term) {
     hint.appendText(" · ");
     const o = hint.createEl("a", { text: "open the task", attr: { style: "cursor:pointer" } });
     o.addEventListener("click", () => app.workspace.openLinkText(picked.path, "", false, { eState: { line: picked.line } }));
-  } else hint.setText("Each task sits in the week it is planned (⏳), or, dashed, in the week it is due (📅). Drag a task to another week, or tap it and then tap a week, to plan it there; the due date stays.");
+  } else hint.setText("Each task sits in the week it is scheduled (⏳), or, dashed, in the week it is due (📅). Drag a task to another week, or tap it and then tap a week, to schedule it there; the due date stays.");
   const scroll = box.createEl("div", { cls: "syw-scroll" });
   const table = scroll.createEl("table", { cls: "syw-grid" });
   const hr = table.createEl("tr");
@@ -285,10 +285,10 @@ function grid(box, year, term) {
       const est = parseEst(t.est ?? raw.match(/\[est::\s*([^\]]+)\]/)?.[1]) ?? 15;
       mins[k] += est;
       const x = { path, line: t.line, raw: `- [${t.status}] ${raw}`, text: label(raw), due, course: c.file.path };
-      const chip = cells[k].createEl("span", { cls: `syw-task${!sched && due ? " is-due" : ""}${due && due < TODAY ? " is-late" : ""}${picked && picked.line === x.line && picked.path === x.path ? " is-picked" : ""}`, text: `${due && k === col(wkey(due)) ? "⚑ " : ""}${x.text}`, attr: { draggable: "true", title: `${x.text}${sched ? `\nplanned ${dmy(sched)}` : ""}${due ? `\ndue ${dmy(due)}` : ""}\n${fmt(est)}` } });
+      const chip = cells[k].createEl("span", { cls: `syw-task${!sched && due ? " is-due" : ""}${due && due < TODAY ? " is-late" : ""}${picked && picked.line === x.line && picked.path === x.path ? " is-picked" : ""}`, text: `${due && k === col(wkey(due)) ? "⚑ " : ""}${x.text}`, attr: { draggable: "true", title: `${x.text}${sched ? `\nscheduled ${dmy(sched)}` : ""}${due ? `\ndue ${dmy(due)}` : ""}\n${fmt(est)}` } });
       // a planned task still shows its deadline in the week it is due
       const kd = due && sched ? col(wkey(due)) : 0;
-      if (kd > 0 && kd !== k) cells[kd].createEl("div", { cls: "syw-hours", text: `⚑ due: ${x.text}`, attr: { title: `due ${dmy(due)}, planned ${dmy(sched)}` } });
+      if (kd > 0 && kd !== k) cells[kd].createEl("div", { cls: "syw-hours", text: `⚑ due: ${x.text}`, attr: { title: `due ${dmy(due)}, scheduled ${dmy(sched)}` } });
       chip.addEventListener("dragstart", e => { S.dragging = x; e.dataTransfer?.setData("text/plain", x.text); });
       chip.addEventListener("click", e => { e.stopPropagation(); S.picked = picked && picked.line === x.line && picked.path === x.path ? null : x; draw(); });
       chip.addEventListener("dblclick", () => app.workspace.openLinkText(path, "", false, { eState: { line: t.line } }));

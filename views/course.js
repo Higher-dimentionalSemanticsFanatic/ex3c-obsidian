@@ -147,7 +147,7 @@ async function render() {
     a.addEventListener("click", () => app.workspace.openLinkText(p.file.path, "", false));
     h("td", { class: q ? "" : "is-missing" }, tr, q ? String(q) : "none yet");
     h("td", {}, tr, unclear ? `${unclear} open` : "");
-    h("td", {}, tr, planned ? `${planned} planned` : "");
+    h("td", {}, tr, planned ? `${planned} scheduled` : "");
   }
   if (!lectures.length) h("p", { class: "crs-sub" }, root, "No lecture notes yet. Use New lecture note.");
 
