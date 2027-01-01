@@ -1,5 +1,5 @@
-// Calendar links and local .ics files. Usage: await dv.view("Meta/views/calendars")
-// Calendar links (Google, iCloud, Outlook "secret address in iCal format") are kept in Meta/EX3C Agenda Config.md
+// Calendar subscriptions and local .ics files. Usage: await dv.view("Meta/views/calendars")
+// Calendar subscriptions (Google, iCloud, Outlook "secret address in iCal format") are kept in Meta/EX3C Agenda Config.md
 // (calendar_links) and fetched by the EX3C AgendA plugin into "Meta/calendars/<name> (calendar).md"; the app
 // refreshes them at start-up when older than six hours. With { refresh: "stale" | "all" } this view only refreshes.
 // Finds every .ics file in the vault and, on Import, writes "<name> (calendar).md" next to it: one line per
@@ -96,7 +96,7 @@ async function writeNote(target, body) {
   const existing = app.vault.getAbstractFileByPath(target);
   if (existing) await app.vault.modify(existing, body); else await app.vault.create(target, body);
 }
-// ---- calendar links ----
+// ---- calendar subscriptions ----
 const CFG = "Meta/EX3C Agenda Config.md";
 const LINK_DIR = "Meta/calendars";
 const plugin = app.plugins.plugins["ex3c-agenda"];
@@ -111,11 +111,11 @@ const errors = plugin ? (plugin.calendarErrors ??= {}) : {};
 const friendly = e => /net::|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ETIMEDOUT|Failed to fetch|PROXY|INTERNET_DISCONNECTED/i.test(String(e?.message ?? e)) ? "no connection, or the address cannot be reached" : /status (401|403|404)/.test(String(e?.message ?? e)) ? "the address was refused; copy the secret iCal address again" : String(e?.message ?? e);
 async function fetchLink(l) {
   try {
-    if (!plugin?.fetchText) throw new Error("the EX3C AgendA plugin is needed to fetch calendar links");
+    if (!plugin?.fetchText) throw new Error("the EX3C AgendA plugin is needed to fetch calendar subscriptions");
     const text = await plugin.fetchText(l.url);
     if (!/BEGIN:VCALENDAR/.test(text)) throw new Error("that address did not return a calendar (.ics)");
     const lines = eventLines(text);
-    await writeNote(linkTarget(l), calendarNote(`the calendar link "${l.name}"`, lines, l.area));
+    await writeNote(linkTarget(l), calendarNote(`the calendar subscription "${l.name}"`, lines, l.area));
     delete errors[l.url];
     return lines.length;
   } catch (e) {
@@ -127,7 +127,7 @@ async function fetchLink(l) {
 const failText = (l, page) => { const er = errors[l.url]; if (!er) return ""; const t = page?.fetched ? new Date(String(page.fetched)) : null;
   return `refresh failed at ${hm(er.at)}: ${er.msg}. ${t ? `Still showing the ${page.file.tasks.length} events from ${pad(t.getDate())}-${pad(t.getMonth() + 1)} ${hm(t)}.` : "No events yet."}`; };
 // switched off: the note keeps no events (so the planner and Day Planner show none) until you switch it on again
-const offNote = l => writeNote(linkTarget(l), `---\ntags:\n  - calendar\n${l.area ? `area: ${l.area}\n` : ""}off: true\n---\nThe calendar link "${l.name}" is switched off on the Calendars page; switch it on to fetch its events again.\n\n## Events\n`);
+const offNote = l => writeNote(linkTarget(l), `---\ntags:\n  - calendar\n${l.area ? `area: ${l.area}\n` : ""}off: true\n---\nThe calendar subscription "${l.name}" is switched off on the Calendars page; switch it on to fetch its events again.\n\n## Events\n`);
 async function saveLinks(list) {
   const f = app.vault.getAbstractFileByPath(CFG);
   if (f) await app.fileManager.processFrontMatter(f, fm => { fm.calendar_links = list.map(plain); });
@@ -140,7 +140,7 @@ if (input?.refresh) {
     if (input.refresh === "all" || !(age < 6 * 3600000)) {
       try { const n = await fetchLink(l); if (input.refresh === "all") notify(`${l.name}: ${n} events`); }
       catch (e) {
-        console.warn(`Calendar link ${l.name}`, e);
+        console.warn(`Calendar subscription ${l.name}`, e);
         // the start-up refresh says it once a session; Refresh all says it every time
         const shown = plugin ? (plugin.calendarErrorShown ??= new Set()) : new Set();
         if (input.refresh === "all" || !shown.has(l.url)) { shown.add(l.url); notify(`Calendar "${l.name}" could not be refreshed: ${e.message}. The planner keeps its last events; see Calendars.`); }
@@ -159,7 +159,7 @@ async function importFile(file) {
 }
 
 const root = dv.container.createEl("div", { cls: "lifeos-widget" });
-root.createEl("h4", { text: "Calendar links" });
+root.createEl("h4", { text: "Calendar subscriptions" });
 root.createEl("p", { attr: { style: "color:var(--text-muted);font-size:12px" }, text: "Paste a calendar's secret iCal address (Google: Settings › your calendar › Secret address in iCal format; iCloud: Share › Public calendar; Outlook: Publish › ICS). Events from 14 days back to 120 days ahead become fixed blocks in the planner and in Day Planner, refreshed when the app starts. The address is stored in Meta/EX3C Agenda Config.md and syncs with your vault, so treat that note as private. Use either this or Day Planner's remote calendars for a calendar, not both, or its events show twice." });
 const areaPicker = (parent, value) => {
   const sel = parent.createEl("select", { attr: { "aria-label": "Area", title: "Its events take this area's colour in the planner" } });
@@ -173,7 +173,7 @@ for (const l of links()) {
   const row = root.createEl("div", { attr: { style: `display:flex;gap:8px;align-items:center;margin:4px 0;flex-wrap:wrap${l.off ? ";opacity:.6" : ""}` } });
   const page = dv.page(linkTarget(l));
   // on/off: off empties its note, on fetches it again
-  const sw = row.createEl("input", { attr: { type: "checkbox", title: l.off ? "Switched off: switch on to fetch its events again" : "On: switch off to hide its events everywhere, without losing the link" } });
+  const sw = row.createEl("input", { attr: { type: "checkbox", title: l.off ? "Switched off: switch on to fetch its events again" : "On: switch off to hide its events everywhere, without losing the subscription" } });
   sw.checked = !l.off;
   sw.addEventListener("change", async () => {
     sw.disabled = true;
@@ -216,7 +216,7 @@ const add = root.createEl("div", { attr: { style: "display:flex;gap:6px;flex-wra
 const nameIn = add.createEl("input", { attr: { type: "text", placeholder: "Name, e.g. Work", style: "width:9em" } });
 const urlIn = add.createEl("input", { attr: { type: "url", placeholder: "https://… or webcal://… .ics address", style: "flex:1;min-width:14em" } });
 const areaIn = areaPicker(add, "");
-const ab = add.createEl("button", { text: "Add and fetch", cls: "mod-cta" });
+const ab = add.createEl("button", { text: "Subscribe", cls: "mod-cta" });
 ab.addEventListener("click", async () => {
   const l = { name: nameIn.value.trim() || "Calendar", url: urlIn.value.trim(), area: areaIn.value, off: false };
   if (!/^(https?|webcal):\/\//i.test(l.url)) { notify("Paste the calendar's https:// or webcal:// address."); return; }
@@ -225,7 +225,7 @@ ab.addEventListener("click", async () => {
   catch (e) { notify(`Could not add ${l.name}: ${e.message}`); }
   ab.disabled = false;
 });
-root.createEl("h4", { text: "Calendar files (.ics in the vault)" });
+root.createEl("h4", { text: "Import .ics files" });
 const files = app.vault.getFiles().filter(f => f.extension === "ics" && !f.path.startsWith(".trash/"));
 if (!files.length) root.createEl("p", { text: "No .ics files in the vault yet. Put one anywhere in the vault (for example in this folder) and reopen this note." });
 for (const f of files) {

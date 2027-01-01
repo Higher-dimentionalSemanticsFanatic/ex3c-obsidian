@@ -43,7 +43,7 @@ if (boards.length === 0) {
   if (COMPACT) {
     const table = root.createEl("table", { cls: "lifeos-table" });
     const tr = table.createEl("thead").createEl("tr");
-    for (const h of ["Board", "Open", "Done", "Lanes"]) tr.createEl("th", { text: h });
+    for (const h of ["Board", "Open", "Done", "Columns"]) tr.createEl("th", { text: h });
     const tb = table.createEl("tbody");
     for (const b of parsed) {
       const r = tb.createEl("tr");

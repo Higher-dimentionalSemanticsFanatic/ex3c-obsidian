@@ -335,19 +335,19 @@ h("p", { style: "margin:4px 0" }, help, "Type the words, or click any example to
 // An example is [shown text, text to insert]; a string inserts itself.
 const TOMORROW_ISO = iso(addDays(today(), 1));
 const ROWS = [
-  ["Do on (plan)", ["today", "tomorrow", "fri", "next mon", "in 3 days", "24-10", "do 1-11"], "", [`⏳ ${TOMORROW_ISO}`], "scheduled"],
-  ["Deadline", ["due fri", "by 24-10", "deadline 1-11-2026"], "", [`📅 ${TOMORROW_ISO}`], "due"],
-  ["Start", ["start mon", "from 24-10"], "hidden until then", [`🛫 ${TOMORROW_ISO}`], "start"],
+  ["Scheduled", ["today", "tomorrow", "fri", "next mon", "in 3 days", "24-10", "do 1-11"], "", [`⏳ ${TOMORROW_ISO}`], "the day you do it"],
+  ["Due", ["due fri", "by 24-10", "deadline 1-11-2026"], "", [`📅 ${TOMORROW_ISO}`], "the deadline"],
+  ["Start", ["start mon", "from 24-10"], "hidden until then", [`🛫 ${TOMORROW_ISO}`], ""],
   ["Time", ["14:00", "2pm", "9:30-11", "2-4pm", "at 14", "from 9 to 11"], "", ["10:00 - 11:00"], "at the start; today if no day"],
   ["Duration", ["30m", "1h30", "2 h", "45 min", "for 1 hour"], "", ["[est:: 30m]"], ""],
   ["Priority", [["!", "!"], ["!!", "!!"], "!low", "prio high", "prio low"], "! high, !! urgent", ["🔺", "⏫", "🔼", "🔽", "⏬"], "urgent to lowest"],
-  ["Price", ["12 eur", "price 12", "12.50", "12,50", "€12"], "price of one", [["[price:: 12]", "[price:: ]"]], ""],
+  ["Price", ["12 eur", "price 12", "12.50", "12,50", "€12"], "unit price", [["[price:: 12]", "[price:: ]"]], ""],
   ["Quantity", ["x3", "qty 3", "3 pcs"], "", [["[qty:: 3]", "[qty:: ]"]], ""],
   ["Project", [["@name", "@"], ["project name", "project "]], "a project note's name", [["#project/name", "#project/"]], "and goes into that note"],
   ["Person", [["+name", "+"], ["with name", "with "]], "keeps the words", [["#p/name", "#p/"]], ""],
   ["Area", [...AREA_KEYS.map(k => `#${k}`), `area ${AREA_KEYS[0] || "work"}`], "", AREA_KEYS.map(k => `#${k}`), ""],
   ["Repeat", ["every week", "every 2 days", "every monday", "every weekday", "every mon wed fri"], "several days without every: one task per day", ["🔁 every week"], ""],
-  ["Your own field", [["shop:: ikea", "shop:: "], ["link:: https://…", "link:: https://"]], "any name you make up, then :: and the value", [["[shop:: ikea]", "[shop:: ]"], ["[link:: https://…]", "[link:: https://]"]], "the purchases list shows and sorts by them"],
+  ["Custom property", [["shop:: ikea", "shop:: "], ["link:: https://…", "link:: https://"]], "any name you make up, then :: and the value", [["[shop:: ikea]", "[shop:: ]"], ["[link:: https://…]", "[link:: https://]"]], "the purchases list shows and sorts by them"],
 ];
 // put text into the box at the cursor; the cursor lands where the value goes (in [price:: ] before the ], on a date: the date selected)
 function insert(text) {
@@ -396,8 +396,8 @@ function showPreview() {
     const row = h("div", { class: "qc-row" }, preview);
     const chip = (k, v) => { const c = h("span", { class: "qc-chip" }, row); h("b", {}, c, `${k} `); c.appendChild(document.createTextNode(v)); };
     if (p.startDate) chip("Start", dmy(p.startDate));
-    if (p.dates) chip("Do", p.dates.map(dmy).join(", "));
-    else if (p.date) chip("Do", dmy(p.date));
+    if (p.dates) chip("Scheduled", p.dates.map(dmy).join(", "));
+    else if (p.date) chip("Scheduled", dmy(p.date));
     if (p.start !== undefined) chip("Time", `${clock(p.start)} - ${clock(p.end)}`);
     if (p.due) chip("Due", dmy(p.due));
     if (p.est) chip("Duration", p.est >= 60 ? `${Math.floor(p.est / 60)}h${p.est % 60 ? ` ${p.est % 60}m` : ""}` : `${p.est}m`);
@@ -405,9 +405,9 @@ function showPreview() {
     if (p.project) chip("Project", p.project.name);
     if (p.person) chip("Person", p.person.name);
     if (p.price) chip("Price", `€${p.price}${p.qty ? ` x${p.qty}` : ""}`);
-    else if (p.qty) chip("Qty", p.qty);
+    else if (p.qty) chip("Quantity", p.qty);
     if (p.repeat) chip("Repeats", p.repeat);
-    for (const f of p.fields) chip("Field", f.slice(1, -1));
+    for (const f of p.fields) chip("Custom", f.slice(1, -1));
     chip("Goes to", p.target.label);
     for (const l of p.lines) h("div", { class: "qc-line" }, preview, l);
     for (const n of p.notes) h("div", { class: "qc-help" }, preview, n);

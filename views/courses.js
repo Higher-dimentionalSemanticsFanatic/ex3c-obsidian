@@ -74,7 +74,7 @@ for (const c of courses) {
   if (unclear) row.createEl("div", { cls: "crsw-warn", text: `${unclear} unclear item${unclear === 1 ? "" : "s"} to ask` });
 }
 
-root.createEl("h4", { text: "Coming up, next four weeks", attr: { style: "margin:12px 0 4px" } });
+root.createEl("h4", { text: "Upcoming deadlines, next four weeks", attr: { style: "margin:12px 0 4px" } });
 if (!upcoming.length) root.createEl("div", { cls: "crsw-sub", text: "No study deadlines in the next four weeks." });
 const table = root.createEl("table");
 for (const u of upcoming.sort((a, b) => (a.exam ?? due(a.t)).localeCompare(b.exam ?? due(b.t)))) {

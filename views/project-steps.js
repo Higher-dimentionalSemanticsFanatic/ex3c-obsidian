@@ -188,7 +188,7 @@ function project(path, host = dv.container) {
       if (PROPS) PROPS.chips(right, T, { skip: ["project", "deps", ...(r.kids.length ? ["est"] : [])] });
       else if (price !== undefined) right.createEl("span", { text: qty !== 1 ? `${qty} × ${money(price)}` : money(price), attr: { style: "color:var(--text-muted);font-size:0.85em;white-space:nowrap" } });
       const wf = waitsFor(r);
-      if (wf.length) { const b = right.createEl("span", { text: "⛔ blocked", attr: { title: `Waits for: ${wf.join(", ")}`, style: "font-size:0.75em;padding:0 6px;border-radius:8px;border:1px solid var(--color-red);color:var(--color-red);white-space:nowrap" } }); PROPS?.control(b, "deps", T); }
+      if (wf.length) { const b = right.createEl("span", { text: "⛔ blocked", attr: { title: `Blocked by: ${wf.join(", ")}`, style: "font-size:0.75em;padding:0 6px;border-radius:8px;border:1px solid var(--color-red);color:var(--color-red);white-space:nowrap" } }); PROPS?.control(b, "deps", T); }
       if (r.kids.length && !d) { const ls = r.kids.flatMap(function lv(k) { return k.kids.length ? k.kids.flatMap(lv) : [k]; }), c = ls.filter(k => !done(k)).reduce((t, k) => t + costOf(k), 0); right.createEl("span", { text: `${ls.filter(done).length} of ${ls.length}${c ? ` · ${money(c)} to buy` : ""}`, attr: { title: "Sub-steps done, and what is still to buy under this step", style: "color:var(--text-muted);font-size:0.85em;white-space:nowrap" } }); }
       if (isNext) right.createEl("span", { text: "next", attr: { style: "font-size:0.75em;padding:0 6px;border-radius:8px;background:var(--interactive-accent);color:var(--text-on-accent)" } });
       if (!d) PROPS?.plus(right, T);
@@ -311,7 +311,7 @@ function labelRow(labels, r, i, path, ROW, opts = {}) {
   const lab = labels.createEl("div", { cls: `pg-label${r.done ? " is-done" : ""}${top ? " is-band" : ""}${r.kids.length ? " is-parent" : ""}`, attr: { style: `height:${ROW}px;padding-left:${4 + r.depth * 14}px`, "data-row": i } });
   if (opts.grip) opts.grip(lab);
   const chev = lab.createEl("span", { cls: "pg-chev", text: r.kids.length ? (isFolded(path, r) ? "▸" : "▾") : "" });
-  if (r.kids.length) { chev.title = isFolded(path, r) ? "Show its steps" : "Fold its steps"; chev.addEventListener("click", e => { e.stopPropagation(); ui.fold = { ...(ui.fold ?? {}), [foldKey(path, r)]: !isFolded(path, r) }; saveUi(); redraw(); }); }
+  if (r.kids.length) { chev.title = isFolded(path, r) ? "Expand" : "Collapse"; chev.addEventListener("click", e => { e.stopPropagation(); ui.fold = { ...(ui.fold ?? {}), [foldKey(path, r)]: !isFolded(path, r) }; saveUi(); redraw(); }); }
   const cb = lab.createEl("input", { type: "checkbox", cls: "task-list-item-checkbox" });
   cb.checked = r.done;
   cb.addEventListener("click", async e => { e.preventDefault(); if (await writeTask(r, "toggle")) redraw(); });
@@ -320,7 +320,7 @@ function labelRow(labels, r, i, path, ROW, opts = {}) {
   t.title = clean(r.raw);
   t.addEventListener("click", () => app.workspace.openLinkText(path, "", false, { eState: { line: r.line } }));
   if (r.blockedBy?.length) {
-    const bk = lab.createEl("span", { cls: "pg-blocked", text: "⛔", attr: { title: `Blocked: waits for ${r.blockedBy.join(", ")}. Click to remove a link.` } });
+    const bk = lab.createEl("span", { cls: "pg-blocked", text: "⛔", attr: { title: `Blocked by ${r.blockedBy.join(", ")}. Click to remove the dependency.` } });
     bk.addEventListener("click", e => { e.stopPropagation(); linkMenu(e, r, depsOf(r).filter(id => OPEN_IDS.has(id))); });
   }
   const meta = lab.createEl("span", { cls: "pg-meta", text: rowMeta(r, path) });
@@ -339,7 +339,7 @@ function bracket(plot, r, top, x0, x1, ticks) {
   const w = Math.max(8, x1 - x0), share = r.estAll ? r.estDone / r.estAll : r.nLeaves ? r.nDone / r.nLeaves : 0;
   const b = plot.createEl("div", { cls: `pg-bracket${r.depth ? " is-nested" : ""}`, attr: { style: `top:${top + 7}px;left:${x0}px;width:${w}px` } });
   b.createEl("div", { cls: "pg-bracket-fill", attr: { style: `width:${Math.round(share * 100)}%` } });
-  b.title = `${clean(r.raw)}\n${rowMeta(r)}: the bracket spans its open steps, filled to the share done`;
+  b.title = `${clean(r.raw)}\n${rowMeta(r)}: the summary bar spans its open steps, filled to the share done`;
   for (const tx of ticks || []) plot.createEl("div", { cls: "pg-tickmark", attr: { style: `top:${top + 17}px;left:${tx}px` } });
   return b;
 }
@@ -461,7 +461,7 @@ function gantt(host, path, heading, rows, showHeading) {
     const late = r.e < TODAY, past = !late && pdue && r.e > pdue;
     const bar = plot.createEl("div", { cls: `pg-bar${r.inferred ? " is-inferred" : ""}${late ? " is-late" : ""}${past ? " is-pastdue" : ""}${r.blockedBy?.length ? " is-blocked" : ""}`,
       attr: { "data-key": `${r.line}`, style: `top:${top + 5}px;left:${x(r.s)}px;width:${Math.max(PX, (diffDays(r.s, r.e) + 1) * PX)}px;height:16px` } });
-    bar.title = `${clean(r.raw)}\n${dmy(r.s)} to ${dmy(r.e)}${r.blockedBy?.length ? `\n⛔ Blocked: waits for ${r.blockedBy.join(", ")}` : ""}${r.inferred ? " (not planned yet: placed in outline order from its duration)" : ""}${late ? "\nOverdue" : ""}${past ? `\nEnds after the project deadline (${dmy(pdue)})` : ""}`;
+    bar.title = `${clean(r.raw)}\n${dmy(r.s)} to ${dmy(r.e)}${r.blockedBy?.length ? `\n⛔ Blocked by ${r.blockedBy.join(", ")}` : ""}${r.inferred ? " (not scheduled yet: placed in outline order from its duration)" : ""}${late ? "\nOverdue" : ""}${past ? `\nEnds after the project's due date (${dmy(pdue)})` : ""}`;
     if (r.due && r.due > r.e) plot.createEl("div", { cls: "pg-due", text: "⚑", attr: { style: `top:${top + 3}px;left:${x(r.due)}px`, title: `Due ${dmy(r.due)}` } });
     const grip = bar.createEl("div", { cls: "pg-grip", attr: { title: "Drag to change the end date" } });
     linkHandle(bar, r, plot);
@@ -533,7 +533,7 @@ function seqGantt(host, path, heading, rows, showHeading) {
     const top = 36 + i * ROW;
     labelRow(labels, r, i, path, ROW, { grip: lab => { const g = lab.createEl("span", { cls: "pg-move", text: "⋮⋮", attr: { title: "Drag up or down to move this step (and its sub-steps) in the note" } }); dragRow(g, r, vis, labels, ROW, "row"); } });
     plotRow(plot, r, top, ROW);
-    if (withPrev(r) && r.h0 !== undefined) plot.createEl("div", { cls: "pg-with", text: "∥", attr: { style: `top:${top + 4}px;left:${Math.max(0, r.h0 * PXH - 12)}px`, title: "Runs side by side with the step above" } });
+    if (withPrev(r) && r.h0 !== undefined) plot.createEl("div", { cls: "pg-with", text: "∥", attr: { style: `top:${top + 4}px;left:${Math.max(0, r.h0 * PXH - 12)}px`, title: "Parallel with the step above" } });
     if (r.kids.length) {
       if (r.settled || r.h0 === undefined) return;
       const folded = isFolded(path, r);
@@ -549,7 +549,7 @@ function seqGantt(host, path, heading, rows, showHeading) {
     const len = r.h1 - r.h0;
     const bar = plot.createEl("div", { cls: `pg-bar${r.guess ? " is-inferred" : ""}${r.blockedBy?.length ? " is-blocked" : ""}`, attr: { "data-key": `${r.line}`, style: `top:${top + 5}px;left:${r.h0 * PXH}px;width:${Math.max(6, len * PXH)}px;height:16px` } });
     bar.title = `${clean(r.raw)}\n${r.guess ? `No duration yet: counted as the default ${fmtEst(DEFAULT_EST)} (dashed)` : `Duration ${fmtEst(len)}`}\nDrag the right edge to ${r.guess ? "set" : "change"} the duration`;
-    bar.title += r.prev ? "\nDrag left onto the start of the step above to run side by side; drag right to run after it. Drag up or down to move it." : "\nDrag up or down to move it.";
+    bar.title += r.prev ? "\nDrag left onto the start of the step above to run parallel with it; drag right to run after it. Drag up or down to move it." : "\nDrag up or down to move it.";
     const egrip = bar.createEl("div", { cls: "pg-grip", attr: { title: "Drag to change the duration" } });
     dragEst(egrip, bar, r, PXH);
     linkHandle(bar, r, plot);
@@ -849,7 +849,7 @@ function followers(r, n, { sib, dep }) {
     while (grew) {
       grew = false;
       const ids = new Set([...moved].map(idOf).filter(Boolean));
-      for (const y of rows) if (!moved.has(y) && open(y) && depsOf(y).some(id => ids.has(id))) { add(y); why.set(y, "waits for it (⛔)"); grew = true; }
+      for (const y of rows) if (!moved.has(y) && open(y) && depsOf(y).some(id => ids.has(id))) { add(y); why.set(y, "blocked by it (⛔)"); grew = true; }
     }
   }
   moved.delete(r);
@@ -873,7 +873,7 @@ async function moveWithChain(r, ownFn, newStart, n, newEnd = null) {
     const box = (key, text, count) => { if (!count) return; const l = card.createEl("label", { attr: { style: "display:flex;gap:6px;align-items:center;font-size:13px;margin:4px 0" } }); const i = l.createEl("input", { type: "checkbox" }); i.checked = !!st[key]; l.appendText(text); i.addEventListener("change", () => { st[key] = i.checked; paint(); }); listEl.before(l); };
     const nSib = followers(r, n, { sib: true, dep: false }).list.filter(hasPlanDate).length, nDep = followers(r, n, { sib: false, dep: true }).list.filter(hasPlanDate).length;
     box("sib", ` Also move the later steps ${days} (${nSib} with dates)`, n && nSib);
-    box("dep", ` Also move the steps that wait for it, ⛔ (${nDep} with dates)`, n && nDep);
+    box("dep", ` Also move the steps blocked by it, ⛔ (${nDep} with dates)`, n && nDep);
     box("widen", ` Widen ${widen.length === 1 ? `"${clean(widen[0].raw)}"` : `${widen.length} parent steps`} to start ${dmy(newStart)} (🛫)`, widen.length);
     const paint = () => {
       listEl.empty();
@@ -885,7 +885,7 @@ async function moveWithChain(r, ownFn, newStart, n, newEnd = null) {
       if (st.widen) for (const p of widen) listEl.createEl("li", { text: `${p.num} ${clean(p.raw)}: start ${dmy(p.raw.match(/🛫 (\d{4}-\d{2}-\d{2})/u)[1])} to ${dmy(newStart)}` });
     };
     paint();
-    card.createEl("div", { text: "Only 🛫 and ⏳ change; 📅 deadlines stay. You can undo this with Undo above the chart.", attr: { style: "color:var(--text-muted);font-size:12px;margin:6px 0 10px" } });
+    card.createEl("div", { text: "Only 🛫 and ⏳ change; 📅 due dates stay. You can undo this with Undo above the chart.", attr: { style: "color:var(--text-muted);font-size:12px;margin:6px 0 10px" } });
     const row = card.createEl("div", { attr: { style: "display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap" } });
     const no = row.createEl("button", { text: "Cancel" }), only = row.createEl("button", { text: "Only this step" }), yes = row.createEl("button", { text: "Move", cls: "mod-cta" });
     const done = v => { document.removeEventListener("keydown", key, true); back.remove(); resolve(v); };
@@ -920,7 +920,7 @@ async function applyPlan(path, plan, title) {
 const newId = () => Math.random().toString(36).slice(2, 8).padEnd(6, "0");
 const addSign = (line, emoji, val) => { const m = line.match(/\s\^[\w-]+\s*$/); return m ? `${line.slice(0, m.index)} ${emoji} ${val}${line.slice(m.index)}` : `${line.trimEnd()} ${emoji} ${val}`; };
 function linkHandle(bar, r, plot) {
-  const dot = bar.createEl("div", { cls: "pg-link", attr: { title: "Drag onto another step: that step then waits for this one (⛔)" } });
+  const dot = bar.createEl("div", { cls: "pg-link", attr: { title: "Add a dependency: drag onto another step; that step is then blocked by this one (⛔)" } });
   dot.addEventListener("touchmove", ev => { if (dot._drag?.active) ev.preventDefault(); }, { passive: false });
   dot.addEventListener("pointerdown", ev => {
     if (ev.button > 0) return;
@@ -946,12 +946,12 @@ function linkHandle(bar, r, plot) {
       dot._drag = null; line?.remove(); plot.querySelectorAll(".pg-bar.is-linktarget").forEach(x => x.classList.remove("is-linktarget"));
       if (!d.active || !e || !over || over === r) return;
       const id = idOf(r) ?? newId();
-      if (depsOf(over).includes(id)) return notify("That step already waits for this one.");
-      if (idOf(over) && depsOf(r).includes(idOf(over))) return notify("This step already waits for that one; a step cannot wait for itself in a loop.");
+      if (depsOf(over).includes(id)) return notify("That step is already blocked by this one.");
+      if (idOf(over) && depsOf(r).includes(idOf(over))) return notify("This step is already blocked by that one; two steps cannot block each other.");
       const plan = [];
       if (!idOf(r)) plan.push({ x: r, fn: l => addSign(l, "🆔", id) });
       plan.push({ x: over, fn: l => (/⛔ [\w-]/u.test(l) ? l.replace(/⛔ ([\w-]+(?:\s*,\s*[\w-]+)*)/u, (m, ids) => `⛔ ${ids},${id}`) : addSign(l, "⛔", id)) });
-      if (await applyPlan(r.path, plan, `Linked: "${clean(over.raw)}" waits for "${clean(r.raw)}"`)) { notify(`"${clean(over.raw)}" now waits for "${clean(r.raw)}". Undo is above the chart.`); redraw(); }
+      if (await applyPlan(r.path, plan, `Dependency added: "${clean(over.raw)}" is blocked by "${clean(r.raw)}"`)) { notify(`"${clean(over.raw)}" is now blocked by "${clean(r.raw)}". Undo is above the chart.`); redraw(); }
     };
     const up = e => void end(e), cancel = () => void end(null);
     document.addEventListener("pointermove", move); document.addEventListener("pointerup", up); document.addEventListener("pointercancel", cancel);
@@ -962,8 +962,8 @@ function linkHandle(bar, r, plot) {
 const dropDep = (line, id) => line.replace(/\s*⛔ ([\w-]+(?:\s*,\s*[\w-]+)*)/u, (m, ids) => { const left = ids.split(/\s*,\s*/).filter(x => x !== id); return left.length ? ` ⛔ ${left.join(",")}` : ""; });
 function linkMenu(evt, r, ids) {
   const plugin = app.plugins.plugins["ex3c-agenda"];
-  const items = ids.map(id => ({ title: `Remove link: no longer waits for "${OPEN_IDS.get(id) ?? id}"`, icon: "unlink", run: async () => {
-    if (await applyPlan(r.path, [{ x: r, fn: l => dropDep(l, id) }], `Removed link: "${clean(r.raw)}" no longer waits for "${OPEN_IDS.get(id) ?? id}"`)) { notify(`"${clean(r.raw)}" no longer waits. Undo is above the chart.`); redraw(); }
+  const items = ids.map(id => ({ title: `Remove dependency: no longer blocked by "${OPEN_IDS.get(id) ?? id}"`, icon: "unlink", run: async () => {
+    if (await applyPlan(r.path, [{ x: r, fn: l => dropDep(l, id) }], `Dependency removed: "${clean(r.raw)}" is no longer blocked by "${OPEN_IDS.get(id) ?? id}"`)) { notify(`"${clean(r.raw)}" is no longer blocked by it. Undo is above the chart.`); redraw(); }
   } }));
   items.push({ title: `Open "${clean(r.raw)}" in its note`, icon: "file-text", run: () => app.workspace.openLinkText(r.path, "", false, { eState: { line: r.line } }) });
   if (plugin?.showMenu) plugin.showMenu(evt, items); else if (items.length > 1) void items[0].run();
@@ -987,7 +987,7 @@ function depArrows(plot, vis, span, ROW) {
       hit.setAttribute("d", p.getAttribute("d")); hit.setAttribute("class", "pg-dep-hit");
       hit.addEventListener("click", e => { e.stopPropagation(); linkMenu(e, r, [id]); });
       svg.appendChild(hit);
-      const t = document.createElementNS("http://www.w3.org/2000/svg", "title"); t.textContent = `${clean(r.raw)} waits for ${clean(vis[j].raw)}${x2 < x1 ? " (but starts before it ends)" : ""}`; p.appendChild(t);
+      const t = document.createElementNS("http://www.w3.org/2000/svg", "title"); t.textContent = `${clean(r.raw)} is blocked by ${clean(vis[j].raw)}${x2 < x1 ? " (but starts before it ends)" : ""}`; p.appendChild(t);
       svg.appendChild(p);
     }
   });
@@ -1130,7 +1130,7 @@ if (input?.allProjects && files.length) {
       }
       const view = ui.view[p] ?? "gantt";
       const seg2 = head.createEl("span", { cls: "pg-seg" });
-      for (const [v, l] of [["gantt", "Gantt"], ["steps", "Steps"]]) {
+      for (const [v, l] of [["gantt", "Gantt"], ["steps", "List"]]) {
         const b = seg2.createEl("span", { text: l, cls: view === v ? "is-on" : "" });
         b.addEventListener("click", () => { ui.view[p] = v; saveUi(); redraw(); });
       }
@@ -1145,8 +1145,8 @@ if (input?.allProjects && files.length) {
       if (view === "steps") project(p, sec);
       else {
         charts(p, sec);
-        if (timeModeOf(p) === "sequence") sec.createEl("div", { cls: "pg-legend", text: "Sequence: the hours of work still to do, in outline order (indent to nest, [mode:: parallel] side by side, ⛔ waits for a 🆔), each as long as its duration. Done steps are off the axis (✓ with their date). [ ] bracket = a parent over its open steps, filled to the share done; ▸ folded. Drag a bar's right edge to change its duration; drag a step (bar or ⋮⋮) up or down to move it; drag a bar left onto the start of the step above to run them side by side (∥, writes [with:: previous]). Bands are work days of " + HOURS_PER_DAY + "h. Switch to Calendar once you want dates." });
-        else sec.createEl("div", { cls: "pg-legend", text: `■ planned (🛫 ⏳ 📅) · dashed: not planned yet, placed in outline order at ${HOURS_PER_DAY}h a day plus ${BUFFER}% buffer · grey ✓: done, on its ✅ date · [ ] bracket: a parent over its open steps, filled to the share done · ▸ folded · red: overdue · ⚑ due date · red dashed line: the project's due date (orange outline: a step that ends after it). Dragging plans (⏳, or 🛫 and ⏳); it never moves a 📅 deadline, and asks whether the later steps and the steps waiting for it (⛔) move along. Hatched with ⛔: waits for an open step; thin lines: what waits for what. Drag the dot at a bar's end onto another bar to make that one wait for it (🆔 and ⛔); click a thin line or a ⛔ to remove a link. Each heading with tasks is its own chart.` });
+        if (timeModeOf(p) === "sequence") sec.createEl("div", { cls: "pg-legend", text: "Sequence: the hours of work still to do, in outline order (indent to nest, [mode:: parallel] for parallel, ⛔ blocked by a 🆔), each as long as its duration. Done steps are off the axis (✓ with their date). [ ] summary bar = a parent over its open steps, filled to the share done; ▸ collapsed. Drag a bar's right edge to change its duration; drag a step (bar or ⋮⋮) up or down to move it; drag a bar left onto the start of the step above to run them in parallel (∥, writes [with:: previous]). Bands are work days of " + HOURS_PER_DAY + "h. Switch to Calendar once you want dates." });
+        else sec.createEl("div", { cls: "pg-legend", text: `■ scheduled (🛫 ⏳ 📅) · dashed: not scheduled yet, placed in outline order at ${HOURS_PER_DAY}h a day plus ${BUFFER}% buffer · grey ✓: done, on its ✅ date · [ ] summary bar: a parent over its open steps, filled to the share done · ▸ collapsed · red: overdue · ⚑ due date · red dashed line: the project's due date (orange outline: a step that ends after it). Dragging schedules (⏳, or 🛫 and ⏳); it never moves a 📅 due date, and asks whether the later steps and the steps blocked by it (⛔) move along. Hatched with ⛔: blocked by an open step; thin lines: dependencies. Drag the dot at a bar's end onto another bar to add a dependency (🆔 and ⛔); click a thin line or a ⛔ to remove it. Each heading with tasks is its own chart.` });
       }
     }
   };
