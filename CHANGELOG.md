@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.22.0 (01-01-2027)
+For the EX3C Agenda 1.3.0 vault. In an older vault the plugin works too; see the last point.
+- **Task properties:** every value on a task is a button. Click a date, time, duration, priority, price or shop in the planner, Project steps, Purchases, Inbox to sort, Needs attention or on a task line in a note, and a small picker for that property opens there. **+** lists every property. Right-click a task, or press and hold it on a phone or tablet, for the same list. Everything is written on the task's own line in the Tasks plugin's format, with Undo. `task_values_in_notes: false` in the config note keeps task lines in notes plain.
+- **Duration** is the one word for how long a task takes (was Length, Estimate and Time estimate). The field in notes stays `[est:: 1h 30m]`.
+- **Unschedule** (was Take off the plan) also clears the hour, except on a task written in a daily note.
+- **Academic year** widget (Study tab): terms and holidays, week numbers that count term weeks in the planner bar and the weekly note, a week by week grid per course where dragging a task sets its scheduled date, a term picker on course notes that keeps the term dates in step, and "week 5" in quick capture.
+- **Tabs change in the side panel:** in edit mode drag to reorder, click the icon to pick another, rename, delete and add there, also by touch. The tab chips and the icon row on the page are gone.
+- **Established terms for every name:** Scaling (was Size on this device), Scheduled (Do on), Blocked by and dependency (Waits for, link), Sequential / Parallel, Auto-fill schedule (Fill the gaps, Fill the free time), Calendar subscriptions (Calendar links), Custom widget, property and colour (Your own), Habit tracker (Habit rhythm), Periodic notes (Connected horizons), 3D graph (Brain), Bookshelf (Library shelf), To discuss (Open conversations) and the rest. Only the words on screen changed: ids, stored fields, hotkeys and layouts are as they were. Density in the View menu is a list.
+- **Commands with a new name:** Configure EX3C AgendA (was Edit EX3C AgendA layout), Open EX3C AgendA 3D graph (Brain), Refresh calendar subscriptions (calendar links).
+- Fixed: an open note shows a changed value at once; the page stays where it is when a task changes; on a phone many values go under the task's name instead of squeezing it.
+- In a vault from before 1.3.0: the new widget shows on the Study tab by itself. Term week numbers in weekly notes and the term picker's property in new course notes come with the 1.3.0 templates (`Templates/Weekly Note.md`, `Templates/Course.md`). `Meta/views/studyyear.js` is only needed to embed the widget in a note.
+
 ## 0.21.0 (01-11-2026)
 First public release, the same code as the plugin inside the EX3C Agenda 1.2.0 vault.
 - Widgets are part of the plugin: the 23 views that lived in the vault's `Meta/views/` (planner, project steps, capture, purchases, calendars, setup checks and the rest) are in `views/` and bundled into `main.js`, so they update with the plugin. `Meta/views/<name>.js` in the vault becomes a stub, so notes and templates that embed a widget keep working. Commands **Edit widget code** (your own copy in `Meta/views/`, which then wins) and **Reset widget to built-in**. A widget that throws now shows the error in place.

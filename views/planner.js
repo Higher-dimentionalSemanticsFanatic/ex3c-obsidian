@@ -2,12 +2,12 @@
 // Long list: the next step of every project (indentation and [mode:: parallel] decide what is next) plus
 // loose tasks. Short list: one click puts a task on a day by writing ⏳ YYYY-MM-DD on its line, the same
 // scheduled date the Tasks plugin and the daily note's Today section already use. Each day shows its
-// estimated time ([est::]) plus a buffer against your capacity. The timeline shows one day as hours: drag tasks onto
+// duration ([est::]) plus a buffer against your capacity. The timeline shows one day as hours: drag tasks onto
 // it to write a Day Planner time range (- [ ] 10:00 - 11:30 Task ⏳ date), drag blocks to move or resize them.
 const SCOPE = input?.folders ?? [""];
 const EXCL = ["Templates/", "scripts/", "wiki/", ".trash/"];
 const KEY = "compass-proto-planner";
-let GUESS = 30; // the default estimate: minutes counted for a task without [est::], shown as ~30m (set in ⚙; the project steps chart uses the same)
+let GUESS = 30; // the default duration: minutes counted for a task without [est::], shown as ~30m (set in ⚙; the project steps chart uses the same)
 const SOON = 3; // a due date this many days away (or less) counts as urgent, here and in Needs attention
 // Sample notes (tagged example) are left out unless a note passes samples: true.
 const SAMPLES = input?.samples ?? false;
@@ -107,7 +107,7 @@ async function saveSetting(k, v) {
   if (f) await app.fileManager.processFrontMatter(f, fm => { fm[CFG_KEYS[k]] = v; });
 }
 
-// ---------- dates and estimates ----------
+// ---------- dates and durations ----------
 const pad = n => String(n).padStart(2, "0");
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
@@ -249,7 +249,7 @@ function errands(list) {
   for (const r of multi) { const s = meta(r.raw).shops, best = s.reduce((b, x) => ((trips.get(x)?.length ?? 0) > (trips.get(b)?.length ?? 0) ? x : b), s[0]); (trips.get(best) ?? trips.set(best, []).get(best)).push(r); }
   return { trips, loose };
 }
-// A trip counts as one task of your default estimate, or its items' own estimates added up when that is more.
+// A trip counts as one task of your default duration, or its items' own durations added up when that is more.
 function errandMin(list) { return Math.max(GUESS, list.reduce((t, r) => t + (meta(r.raw).share ?? 0), 0)); }
 // Is the task on this day? A spread task is on every day from 🛫 to ⏳.
 const onDate = (m, date) => (m.spread ? m.start0 <= date && date <= m.sched : m.sched === date);
@@ -413,7 +413,7 @@ h("style", {}, root, `
   .pln-table, .pln-table tbody { display: block; }
   .pln-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 4px 0; border-top: 1px solid var(--background-modifier-border); }
   .pln-table td { border-top: none; padding: 0; }
-  .pln-table td.pln-c-text { flex: 1 1 0; min-width: 0; }
+  .pln-table td.pln-c-text { flex: 1 1 9em; min-width: 0; } /* the values go to the next line before a name breaks into single words */
   .pln-table td.pln-c-act { flex-basis: 100%; display: flex; justify-content: flex-end; align-items: center; gap: 3px; }
   .pln-table td.pln-c-act > * { margin-left: 0 !important; }
   .pln-table tr.is-suggested { background: color-mix(in srgb, var(--interactive-accent) 14%, transparent); }
@@ -594,48 +594,56 @@ async function undoLast() {
   try { localStorage.removeItem(UNDO_KEY); } catch (e) {}
   notify(`Undone: ${back} task${back === 1 ? "" : "s"} put back${changed ? `; ${changed} had changed since and were left alone` : ""}.`);
 }
-const schedule = (r, date) => act(r, line => planLine(line, date), line => planLine(line, date));
+// Unschedule (no date) clears the hour too: a time without a day is no plan. A task written in a daily note keeps it, that note is its day.
+const schedule = (r, date) => { const fn = line => planLine(date || /^01 Journal\/Daily\//.test(r.path) ? line : setTime(line, null), date); return act(r, fn, fn); };
 const shift = (r, n) => act(r, line => shiftLine(line, n), line => shiftLine(line, n));
 const toggle = r => act(r, "toggle", line => line.replace(/\[(.)\]/, (m, c) => (c === " " ? "[x]" : "[ ]")));
 const edit = r => act(r, "edit");
 const openAt = r => { try { app.workspace.openLinkText(r.path, "", false, { eState: { line: r.line } }); } catch (e) { console.warn(e); } };
 // A task's menu: right-click it, or on a phone press and hold it and let go without moving (moving drags it).
-// Edit task is the Tasks plugin's dialog, where EX3C AgendA adds the fields (length, price, shop and the rest).
-const EX3C = app.plugins.plugins["ex3c-agenda"];
+// Edit task is the Tasks plugin's dialog, where EX3C AgendA adds the fields (duration, price, shop and the rest).
+// Properties… and a click on a value open EX3C AgendA's small pickers (plugin.props): one property, written on the task's line.
+const EX3C = app.plugins.plugins["ex3c-agenda"], PROPS = EX3C?.props;
+const propsOf = r => () => ({ path: r.path, line: r.line, raw: r.raw, plan: planLine, changed: (line, at, before) => UI.changed?.(r.path, before, line, at) });
+const asProp = (key, el, r) => (PROPS && !meta(r.raw).event ? PROPS.control(el, key, propsOf(r), { guard: () => suppressClick }) : el);
 function taskMenu(ev, r) {
   ev?.preventDefault?.();
   if (!EX3C?.showMenu) { edit(r); return; }
-  const m = meta(r.raw), items = [];
+  const m = meta(r.raw), items = [], at = { clientX: ev?.clientX, clientY: ev?.clientY };
+  if (!m.event && PROPS) items.push({ title: "Properties…", icon: "sliders-horizontal", run: () => PROPS.list(propsOf(r)(), at) });
   if (!m.event) items.push({ title: "Edit task…", icon: "pencil", run: () => edit(r) });
   if (!m.done && !m.event && !m.recur) {
-    if (m.sched !== TODAY) items.push({ title: "Do today", icon: "calendar-check", run: () => schedule(r, TODAY) });
-    if (m.sched !== TOMORROW) items.push({ title: "Do tomorrow", icon: "calendar-plus", run: () => schedule(r, TOMORROW) });
+    if (m.sched !== TODAY) items.push({ title: "Schedule for today", icon: "calendar-check", run: () => schedule(r, TODAY) });
+    if (m.sched !== TOMORROW) items.push({ title: "Schedule for tomorrow", icon: "calendar-plus", run: () => schedule(r, TOMORROW) });
     if (m.start !== null) items.push({ title: "Remove the time", icon: "clock", run: () => unTime(r) });
-    if (m.sched) items.push({ title: "Take off the plan", icon: "calendar-x", run: () => schedule(r, null) });
+    if (m.sched) items.push({ title: "Unschedule", icon: "calendar-x", run: () => schedule(r, null) });
   }
   if (!m.event) items.push({ title: m.done ? "Mark as not done" : "Mark as done", icon: "check-square", run: () => toggle(r) });
   EX3C.showMenu(ev, [...items, "-", { title: "Open in its note", icon: "file-text", run: () => openAt(r) }]);
 }
-const menuOn = (el, r) => el.addEventListener("contextmenu", ev => { ev.preventDefault(); ev.stopPropagation(); if (!drag) taskMenu(ev, r); }); // during a drag the press is the drag's
+const menuOn = (el, r) => PROPS?.onMenu(el, ev => taskMenu(ev, r), { busy: () => !!drag }); // during a drag the press is the drag's
 
-function chips(parent, r, m, { showSched = false, noBlocked = false } = {}) {
-  if (m.start !== null) h("span", { class: "pln-chip is-time", title: "Time block (set in Day Planner or by Put on the timeline)" }, parent, `${clock(m.start)} - ${clock(m.end)}`);
+function chips(parent, r, m, { showSched = false, noBlocked = false, showCost = false } = {}) {
+  const P = (key, el) => asProp(key, el, r);
+  if (m.start !== null) P("time", h("span", { class: "pln-chip is-time", title: "Time block: the hours it is scheduled for" }, parent, `${clock(m.start)} - ${clock(m.end)}`));
   if (m.event) { h("span", { class: "pln-chip", title: "Calendar event" }, parent, "event"); return; }
   const est = m.est;
-  h("span", { class: `pln-chip${est === null ? " is-guess" : ""}`, title: est === null ? `No estimate yet; planned as ${GUESS} minutes` : "Estimate" }, parent, est === null ? `~${GUESS}m` : fmtEst(est));
-  if (m.spread) h("span", { class: "pln-chip", title: `Spread over ${m.ndays} days (🛫 ${dayLabel(m.start0)} to ⏳ ${dayLabel(m.sched)}), ${fmtEst(m.share ?? 0)} a day` }, parent, `${m.ndays} days`);
-  else if (!m.recur && est !== null && spanDays(est) > 1) h("span", { class: "pln-chip is-soon", title: m.sched ? `Longer than your ${state.capacity} hours a day but planned on one day: ⇉ spreads it over ${spanDays(est)} days` : `Longer than your ${state.capacity} hours a day: planning it spreads it over ${spanDays(est)} days` }, parent, m.sched ? "over a day" : `${spanDays(est)} days`);
-  if (m.soon) { const l = soonLeft(m); h("span", { class: `pln-chip${l !== null && l < 0 ? " is-due" : " is-soon"}`, title: "In ## Soon: plan it within a month of capture" }, parent, l === null ? "soon" : l < 0 ? `soon, ${-l}d over` : `soon, ${l}d left`); }
-  if (m.recur) h("span", { class: "pln-chip", title: "Repeating task: ticking it makes the next one (Tasks plugin); the planner never moves its date" }, parent, "repeats");
+  P("est", h("span", { class: `pln-chip${est === null ? " is-guess" : ""}`, title: est === null ? `No duration yet; counted as ${GUESS} minutes` : "Duration" }, parent, est === null ? `~${GUESS}m` : fmtEst(est)));
+  if (m.spread) P("do", h("span", { class: "pln-chip", title: `Spread over ${m.ndays} days (🛫 ${dayLabel(m.start0)} to ⏳ ${dayLabel(m.sched)}), ${fmtEst(m.share ?? 0)} a day` }, parent, `${m.ndays} days`));
+  else if (!m.recur && est !== null && spanDays(est) > 1) P("est", h("span", { class: "pln-chip is-soon", title: m.sched ? `Longer than your ${state.capacity} hours a day but scheduled on one day: ⇉ spreads it over ${spanDays(est)} days` : `Longer than your ${state.capacity} hours a day: planning it spreads it over ${spanDays(est)} days` }, parent, m.sched ? "over a day" : `${spanDays(est)} days`));
+  if (m.soon) { const l = soonLeft(m); P("do", h("span", { class: `pln-chip${l !== null && l < 0 ? " is-due" : " is-soon"}`, title: "In ## Soon: plan it within a month of capture" }, parent, l === null ? "soon" : l < 0 ? `soon, ${-l}d over` : `soon, ${l}d left`)); }
+  if (m.recur) P("repeat", h("span", { class: "pln-chip", title: "Repeating task: ticking it makes the next one (Tasks plugin); the planner never moves its date" }, parent, "repeats"));
   if (m.due) {
     const d = daysUntil(m.due);
-    h("span", { class: `pln-chip${d < 0 ? " is-due" : d <= 2 ? " is-soon" : ""}`, title: `Due ${m.due}` }, parent, d < 0 ? `overdue ${-d}d` : d === 0 ? "due today" : d === 1 ? "due tomorrow" : `due in ${d}d`);
+    P("due", h("span", { class: `pln-chip${d < 0 ? " is-due" : d <= 2 ? " is-soon" : ""}`, title: `Due ${dayLabel(m.due)}` }, parent, d < 0 ? `overdue ${-d}d` : d === 0 ? "due today" : d === 1 ? "due tomorrow" : `due in ${d}d`));
   }
-  if (m.pri < 3) h("span", { class: "pln-chip", title: m.ownPri === m.pri ? "Priority" : m.pri === 0 ? "Study task: highest unless you give it a priority" : "In Soon: medium unless you give it a priority" }, parent, PRI_LABEL[m.pri]);
-  if (m.shops.length) h("span", { class: "pln-chip", title: `Bought on one trip with the other tasks for ${m.shops.join(" or ")} (the [shop::] field)` }, parent, `🛒 ${m.shops.join(" / ")}`);
-  if (showSched && m.sched) h("span", { class: "pln-chip" }, parent, dayLabel(m.sched));
+  if (m.pri < 3) P("pri", h("span", { class: "pln-chip", title: m.ownPri === m.pri ? "Priority" : m.pri === 0 ? "Study task: highest unless you give it a priority" : "In Soon: medium unless you give it a priority" }, parent, PRI_LABEL[m.pri]));
+  if (m.shops.length) P("shop", h("span", { class: "pln-chip", title: `Bought on one trip with the other tasks for ${m.shops.join(" or ")} (the [shop::] field)` }, parent, `🛒 ${m.shops.join(" / ")}`));
+  if (showCost && m.cost !== null) P("price", h("span", { class: "pln-chip", title: "Price: unit price × quantity" }, parent, m.cost.toLocaleString(undefined, { style: "currency", currency: "EUR" })));
+  if (showSched && m.sched) P("do", h("span", { class: "pln-chip", title: "Scheduled" }, parent, dayLabel(m.sched)));
   // planned or not, a step whose ⛔ blocker is still open says so
-  if (!noBlocked && !m.done && r && blockers(r).length) h("span", { class: "pln-chip is-due", title: `Blocked: waits for ${blockers(r).map(b => label(b.raw)).join(", ")} (⛔)` }, parent, "⛔ blocked");
+  if (!noBlocked && !m.done && r && blockers(r).length) P("deps", h("span", { class: "pln-chip is-due", title: `Blocked by ${blockers(r).map(b => label(b.raw)).join(", ")} (⛔)` }, parent, "⛔ blocked"));
+  if (!m.done) PROPS?.plus(parent, propsOf(r), { guard: () => suppressClick });
 }
 // Work in a list of tasks; a task spread over days counts its share for one day.
 function minutes(list) {
@@ -646,7 +654,7 @@ function minutes(list) {
   return { known, guessed, missing, total: known + guessed };
 }
 const withBuffer = min => min * (1 + (Number(state.buffer) || 0) / 100);
-// A task shows its own length; the buffer is added only to totals, and says so: "3h 8m + buffer = 4h".
+// A task shows its own duration; the buffer is added only to totals, and says so: "3h 8m + buffer = 4h".
 const plusBuffer = min => { const nb = x => fmtEst(x).replace(/ /g, "\u00a0"); return Number(state.buffer) && min ? `${nb(min)} + buffer = ${nb(withBuffer(min))}` : fmtEst(min); }; // no break inside "6h 59m"
 // a day's hours for tasks: its #tasks blocks in the Ideal Week, else your Hours per day
 const capMin = date => {
@@ -708,7 +716,7 @@ function suggestFor(date) {
   suggestion = { date, keys: pick, trips };
   suggestionNote = date === TODAY && left < capMin(TODAY) ? ` Only ${fmtEst(left)} left before your day ends at ${state.dayEnd}.` : "";
   const L = dayLoad(date);
-  if (L.all > L.own) suggestionNote += ` Other areas already have ${fmtEst(L.all - L.own)} planned that day; it counts against your ${fmtEst(budget)}.`;
+  if (L.all > L.own) suggestionNote += ` Other areas already have ${fmtEst(L.all - L.own)} scheduled that day; it counts against your ${fmtEst(budget)}.`;
   render();
 }
 const dayName = d => (d === TODAY ? "today" : d === TOMORROW ? "tomorrow" : dayLabel(d));
@@ -759,17 +767,17 @@ function render() {
     i.addEventListener("change", async () => { await saveSetting(key, Number(i.value) || 0); render(); });
   };
   numInput("Hours per day", "capacity", 0, 16, 0.5, "How many hours of task work fit in a day");
-  numInput("Buffer %", "buffer", 0, 200, 5, "Added to every estimate, because estimates run short");
+  numInput("Buffer %", "buffer", 0, 200, 5, "Added to the durations of a day, because tasks tend to take longer than planned");
   if (sbar) {
-    const dl = h("label", { title: "Counted for every task that has no [est::] yet, in the planner and in the project steps chart" }, sbar, "Default estimate ");
+    const dl = h("label", { title: "Counted for every task that has no duration ([est::]) yet, in the planner and in the project steps chart" }, sbar, "Default duration ");
     const di = h("input", { type: "text", value: state.defaultEst || "30m", placeholder: "30m", style: "width:4.5em" }, dl);
     di.addEventListener("change", async () => { if (/^\s*\d/.test(di.value)) await saveSetting("defaultEst", di.value.trim()); render(); });
   }
   if (sbar) {
-  const ds = h("label", { title: "The timeline starts here, and Fill the gaps never plans before it" }, sbar, "Day starts ");
+  const ds = h("label", { title: "The timeline starts here, and Auto-fill schedule never plans before it" }, sbar, "Day starts ");
   const dsi = h("input", { type: "text", value: state.dayStart || "07:00", placeholder: "HH:MM", pattern: "[0-2][0-9]:[0-5][0-9]", style: "width:4.5em" }, ds);
   dsi.addEventListener("change", async () => { if (parseClock(dsi.value) !== null) await saveSetting("dayStart", dsi.value.padStart(5, "0")); render(); });
-  const de = h("label", { title: "Suggest today and Fill the gaps never plan past this time" }, sbar, "Day ends ");
+  const de = h("label", { title: "Suggest today and Auto-fill schedule never plan past this time" }, sbar, "Day ends ");
   const dei = h("input", { type: "text", value: state.dayEnd || "21:00", placeholder: "HH:MM", pattern: "[0-2][0-9]:[0-5][0-9]", style: "width:4.5em" }, de);
   dei.addEventListener("change", async () => { if (parseClock(dei.value) !== null) await saveSetting("dayEnd", dei.value.padStart(5, "0")); render(); });
   h("span", { class: "pln-sub" }, sbar, "Saved in Meta/EX3C Agenda Config.md, so every device plans with the same hours.");
@@ -786,12 +794,15 @@ function render() {
   const prev = h("button", { class: "pln-btn" }, bar, "‹");
   const wk = h("button", { class: "pln-btn" }, bar, state.weekOffset === 0 ? "This week" : `Week ${state.weekOffset > 0 ? "+" : ""}${state.weekOffset}`);
   const nxt = h("button", { class: "pln-btn" }, bar, "›");
+  // the academic year's week for the week shown ("Semester 1 · week 5 of 19"), when there is an academic year
+  const sw = app.plugins.plugins["ex3c-agenda"]?.studyWeekLabel?.(iso(addDays(mondayOf(TODAY_D), state.weekOffset * 7)));
+  if (sw) h("span", { class: "pln-sub", title: "Academic year week (Study tab, Academic year)" }, bar, sw);
   prev.addEventListener("click", () => { state.weekOffset--; save(); render(); });
   nxt.addEventListener("click", () => { state.weekOffset++; save(); render(); });
   wk.addEventListener("click", () => { state.weekOffset = 0; save(); render(); });
   // In the evening (less than half an hour left today) planning tomorrow is the main button.
   const late = todayBudget().left < 30;
-  const calB = h("button", { class: "pln-btn", title: "Calendar links and .ics files: their events are fixed blocks in the planner" }, bar, "📅 Calendars");
+  const calB = h("button", { class: "pln-btn", title: "Calendar subscriptions and .ics files: their events are fixed blocks in the planner" }, bar, "📅 Calendars");
   calB.addEventListener("click", () => app.workspace.openLinkText("00 Dashboards/Calendars.md", "", false));
   const sug = h("button", { class: `pln-btn${late ? "" : " mod-cta"}`, title: "Proposes next steps that fit in what is left of today" }, bar, "Suggest today");
   sug.addEventListener("click", () => suggestFor(TODAY));
@@ -858,14 +869,14 @@ function render() {
     head.addEventListener("click", () => { tlDay = date; render(); });
     h("span", {}, head, date === TODAY ? `Today, ${dayLabel(date)}` : dayLabel(date));
     const mm = minutes(open), L = dayLoad(date), planned = withBuffer(L.all), cap = capMin(date);
-    const capEl = h("div", { class: `pln-cap${planned > cap ? (date > TODAY ? " is-full" : " is-over") : planned > cap * 0.85 ? " is-full" : ""}`, title: "Planned time with buffer, against your hours per day" }, col);
+    const capEl = h("div", { class: `pln-cap${planned > cap ? (date > TODAY ? " is-full" : " is-over") : planned > cap * 0.85 ? " is-full" : ""}`, title: "Scheduled time with buffer, against your hours per day" }, col);
     h("div", { style: `width:${cap ? Math.min(100, (100 * planned) / cap) : 0}%` }, capEl);
-    h("div", { class: "pln-sub" }, col, `${loadText(L, cap)}${mm.missing ? ` · ${mm.missing} without estimate` : ""}`);
+    h("div", { class: "pln-sub" }, col, `${loadText(L, cap)}${mm.missing ? ` · ${mm.missing} without a duration` : ""}`);
     for (const r of [...tasks].sort((a, b) => (meta(a.raw).start ?? 9999) - (meta(b.raw).start ?? 9999))) item(col, r, { day: date });
     birthdayMarks(col, date);
     const deadlines = ALL.filter(r => { const m = meta(r.raw); return m.due === date && !m.done && !onDate(m, date); });
     for (const r of deadlines) {
-      const d = h("div", { class: "pln-due", title: "Deadline on this day (not planned for it)" }, col);
+      const d = h("div", { class: "pln-due", title: "Deadline on this day, not scheduled for it" }, col);
       d.appendChild(document.createTextNode(`⚑ Due: ${label(r.raw)}`));
       d.addEventListener("click", () => openAt(r));
     }
@@ -876,7 +887,7 @@ function render() {
   const wopen = wdays.flatMap(d => tasksOn(d).filter(r => !meta(r.raw).done && !meta(r.raw).event).map(r => ({ r, d })));
   const wmin = wdays.reduce((t, d) => t + minutes(tasksOn(d).filter(r => !meta(r.raw).done)).total, 0), wcap = wdays.reduce((t, d) => t + capMin(d), 0);
   const wcost = [...new Set(wopen.map(x => x.r))].reduce((c, r) => c + (meta(r.raw).cost ?? 0), 0);
-  h("div", { class: "pln-sub pln-weektotal", title: "Open tasks planned on these seven days, with the buffer, against the hours of these days" }, root,
+  h("div", { class: "pln-sub pln-weektotal", title: "Open tasks scheduled on these seven days, with the buffer, against the hours of these days" }, root,
     `Week total: ${new Set(wopen.map(x => x.r)).size} open task${new Set(wopen.map(x => x.r)).size === 1 ? "" : "s"} · ${plusBuffer(wmin)} of ${fmtEst(wcap)}${wcost ? ` · ${wcost.toLocaleString(undefined, { style: "currency", currency: "EUR" })} to spend` : ""}`);
   }
 
@@ -886,14 +897,14 @@ function render() {
   // long list
   const pl = h("div", { class: "pln-box" }, root);
   const list = pool();
-  const ph = h("h4", {}, pl, `Next steps, not planned yet (${list.length})`);
+  const ph = h("h4", {}, pl, `Next steps, not scheduled yet (${list.length})`);
   const fb = h("div", { class: "pln-bar", style: "margin:4px 0 6px" }, pl);
   const tog = (lbl, key, title) => { const l = h("label", { title }, fb); const i = h("input", { type: "checkbox" }, l); i.checked = !!state[key]; l.appendChild(document.createTextNode(` ${lbl}`)); i.addEventListener("change", () => { state[key] = i.checked; save(); render(); }); };
   tog("Quick wins (15m or less)", "quick", "Short tasks for low-energy moments");
   tog("Due within 7 days", "dueSoon", "Only tasks with a due date in the next week");
   const sl = h("label", {}, fb, "Sort ");
   const ss = h("select", { class: "dropdown" }, sl);
-  for (const [v, t] of [["suggested", "Suggested"], ["due", "Due date"], ["est", "Shortest first"], ["priority", "Priority"], ["project", "Project"], ["cost", "Cost"]]) h("option", { value: v }, ss, t);
+  for (const [v, t] of [["suggested", "Suggested"], ["due", "Due date"], ["est", "Shortest first"], ["priority", "Priority"], ["project", "Project"], ["cost", "Price"]]) h("option", { value: v }, ss, t);
   ss.value = state.sort;
   ss.addEventListener("change", () => { state.sort = ss.value; save(); render(); });
   // a long list: find by words (task, project) and show the first STEPS_SHOWN, the rest one click away
@@ -907,7 +918,7 @@ function render() {
   const words = String(UI.find ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   const found = words.length ? list.filter(r => { const s = `${label(r.raw)} ${r.project}`.toLowerCase(); return words.every(w => s.includes(w)); }) : list;
   const shown = UI.allSteps || found.length <= STEPS_SHOWN + 3 ? found : found.slice(0, STEPS_SHOWN);
-  if (!list.length) h("p", { class: "pln-sub" }, pl, "No unplanned next steps.");
+  if (!list.length) h("p", { class: "pln-sub" }, pl, "No unscheduled next steps.");
   else if (!found.length) h("p", { class: "pln-sub" }, pl, `No next step matches "${UI.find}".`);
   const table = h("table", { class: "pln-table" }, pl);
   const days = Array.from({ length: 7 }, (_, i) => iso(addDays(TODAY_D, i)));
@@ -933,8 +944,7 @@ function render() {
     const tx = h("span", { style: "cursor:pointer" }, c1, label(r.raw));
     tx.addEventListener("click", () => openAt(r));
     h("div", { class: "pln-sub" }, c1, r.project);
-    const c2 = h("td", {}, tr); chips(c2, r, m);
-    if (m.cost !== null) h("span", { class: "pln-chip" }, c2, m.cost.toLocaleString(undefined, { style: "currency", currency: "EUR" }));
+    const c2 = h("td", {}, tr); chips(c2, r, m, { showCost: true });
     const c3 = h("td", { class: "pln-c-act", style: "white-space:nowrap;text-align:right" }, tr);
     const b1 = h("button", { class: "pln-btn" }, c3, "Today"); b1.addEventListener("click", () => schedule(r, TODAY));
     const b2 = h("button", { class: "pln-btn", style: "margin-left:3px" }, c3, "Tomorrow"); b2.addEventListener("click", () => schedule(r, TOMORROW));
@@ -942,7 +952,7 @@ function render() {
     h("option", { value: "" }, sel, "Day…");
     for (const d of days.slice(2)) h("option", { value: d }, sel, dayLabel(d));
     sel.addEventListener("change", () => { if (sel.value) schedule(r, sel.value); });
-    const pe = h("span", { class: "pln-acts", style: "margin-left:4px", title: "Edit task: dates, priority, length, price… (or right-click the task)" }, c3);
+    const pe = h("span", { class: "pln-acts", style: "margin-left:4px", title: "Edit task: its text and everything else (or right-click the task)" }, c3);
     h("span", {}, pe, "✎").addEventListener("click", () => edit(r));
     menuOn(tr, r);
   }
@@ -961,7 +971,7 @@ function render() {
     if (UI.laterOpen) det.open = true;
     det.addEventListener("toggle", () => { UI.laterOpen = det.open; });
     const nBlocked = later.filter(r => blockers(r).length).length;
-    h("summary", { class: "pln-sub", style: "cursor:pointer" }, det, `Later steps (${later.length}): ${later.length - nBlocked} waiting for an earlier step, ${nBlocked} blocked by a ⛔`);
+    h("summary", { class: "pln-sub", style: "cursor:pointer" }, det, `Later steps (${later.length}): ${later.length - nBlocked} waiting for an earlier step, ${nBlocked} blocked (⛔)`);
     // available vs blocked: a filter, so the ⛔ ones can be looked at on their own (or hidden)
     const lf = h("div", { class: "pln-bar", style: "margin:4px 0" }, det);
     for (const [v, t] of [["all", `All (${later.length})`], ["order", `Waiting in order (${later.length - nBlocked})`], ["blocked", `Blocked ⛔ (${nBlocked})`]]) {
@@ -976,9 +986,9 @@ function render() {
       const tx = h("span", { style: "cursor:pointer;color:var(--text-muted)" }, c1, label(r.raw));
       tx.addEventListener("click", () => openAt(r));
       h("div", { class: "pln-sub" }, c1, `${r.project} · ${blockers(r).length ? `blocked by ⛔ ${blockers(r).map(b => label(b.raw)).join(", ")}` : r.after ? `after: ${r.after}` : "waiting"}`);
-      const c2 = h("td", {}, tr); chips(c2, r, m, { noBlocked: true });
+      const c2 = h("td", {}, tr); chips(c2, r, m, { noBlocked: true, showCost: true });
       const c3 = h("td", { class: "pln-c-act", style: "white-space:nowrap;text-align:right" }, tr);
-      const b = h("button", { class: "pln-btn", title: "Plan it anyway" }, c3, "Today"); b.addEventListener("click", () => schedule(r, TODAY));
+      const b = h("button", { class: "pln-btn", title: "Schedule it anyway" }, c3, "Today"); b.addEventListener("click", () => schedule(r, TODAY));
       const b2 = h("button", { class: "pln-btn", style: "margin-left:3px" }, c3, "Tomorrow"); b2.addEventListener("click", () => schedule(r, TOMORROW));
     }
   }
@@ -988,6 +998,14 @@ function render() {
 // Dataview reruns this view after every note edit, so what you are looking at is kept on window between runs.
 const UI = (window.__compassPlanner ??= {});
 if (UI.today !== TODAY) Object.assign(UI, { today: TODAY, day: TODAY, picked: null, gridScroll: {} });
+// a picker wrote a task's line: whichever run of this view is on screen takes the new line and redraws at once
+UI.changed = (path, before, line, at) => {
+  if (!root.isConnected) return;
+  const same = EVERY.filter(x => x.path === path && PROPS.key(x.raw) === PROPS.key(before)), r = same.find(x => x.line === at) ?? same[0];
+  if (!r) return;
+  for (const set of [SOON_LINES, STUDY_LINES]) if (set.has(r.raw.trim())) set.add(line.trim());
+  r.raw = line; r.line = at; render();
+};
 let tlDay = UI.day;
 let picked = UI.picked; // key of a pool task chosen by tap; the next tap on the timeline places it
 const scrollerOf = el => { for (let p = el?.parentElement; p; p = p.parentElement) { const o = getComputedStyle(p).overflowY; if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) return p; } return null; };
@@ -1214,7 +1232,7 @@ function selStats(s) {
   return out;
 }
 const eur = n => n.toLocaleString(undefined, { style: "currency", currency: "EUR" });
-// Fill the selection: each day's tasks without a time, then next steps, go into the free time inside it, most urgent
+// Auto-fill schedule in a selection: each day's tasks without a time, then next steps, go into the free time inside it, most urgent
 // first. Today never before now. A task longer than a day is left out (it would spread past the selection).
 function selFill(s) {
   const nowMin = NOW.getHours() * 60 + NOW.getMinutes(), used = new Set(), fits = [];
@@ -1252,7 +1270,7 @@ function selPanel(box, where) {
   for (const [k, v, c] of [["Selected", st.total], ["Tasks", st.tasks, "is-tasks"], ["Busy", st.busy, "is-busy"], ["Free", st.free, "is-free"]]) { const t = h("div", { class: c ?? "" }, nums); h("b", {}, t, fmtEst(v)); h("span", {}, t, k); }
   if (st.days.length > 1) h("div", { class: "pln-sub" }, p, `Free per day: ${st.days.map(d => `${asDate(d.day).toLocaleDateString(undefined, { weekday: "short" })} ${fmtEst(d.free)}`).join(" · ")}`);
   const notes = [];
-  if (st.cost) notes.push(`cost of these tasks ${eur(st.cost)}`);
+  if (st.cost) notes.push(`price of these tasks ${eur(st.cost)}`);
   if (st.untimed.length) notes.push(`${st.untimed.length} more on ${st.days.length > 1 ? "these days" : "this day"} without a time (${plusBuffer(minutes(st.untimed).total)}${st.untimedCost ? `, ${eur(st.untimedCost)}` : ""})`);
   if (st.due.length) notes.push(`${st.due.length} due on ${st.days.length > 1 ? "these days" : "this day"}`);
   if (notes.length) h("div", { class: "pln-sub" }, p, notes.join(" · ").replace(/^./, c => c.toUpperCase()));
@@ -1272,7 +1290,7 @@ function selPanel(box, where) {
   const tools = h("div", { class: "pln-bar", style: "margin:6px 0 0" }, p);
   const fits = selFill(sel);
   if (fits.length) {
-    h("button", { class: "pln-btn mod-cta", title: "Puts tasks into the free time of the selection: each day's tasks without a time first, then next steps, most urgent first" }, tools, `Fill the free time (${fits.length})`)
+    h("button", { class: "pln-btn mod-cta", title: "Puts tasks into the free time of the selection: each day's tasks without a time first, then next steps, most urgent first" }, tools, `Auto-fill schedule (${fits.length})`)
       .addEventListener("click", () => void bulk(fits.map(f => f.r), `Put ${fits.length} task${fits.length === 1 ? "" : "s"} into ${selTitle(sel)}`, (line, r) => { const f = fits.find(x => x.r === r); return timeOn(line, f.day, f.s, f.e); }));
   } else if (st.free) h("span", { class: "pln-sub" }, tools, "No task without a time fits into the free time here.");
   const picks = st.inside.filter(b => ticked[b.r.key] ?? !meta(b.r.raw).event).map(b => b.r);
@@ -1292,7 +1310,7 @@ function selPanel(box, where) {
 
 // ---------- commute around a task ----------
 // A task away from home carries [commute:: 45m]: the planner draws that much travel before and after it, so it
-// moves with the task, and Fill the gaps and the selection leave room for it. Add it from a selection.
+// moves with the task, and Auto-fill schedule leaves room for it. Add it from a selection.
 const COMMUTE_DEFAULT = Number(dv.page(IDEAL_PATH)?.commute_minutes ?? 0) || 30;
 const commuteOf = r => meta(r.raw).commute || 0;
 const padded = r => { const m = meta(r.raw), c = m.commute || 0; return { s: m.start - c, e: Math.max(m.end, m.start + SNAP) + c }; };
@@ -1318,7 +1336,7 @@ function commuteBlocks(grid, day, g0, g1, timed) {
   }
 }
 
-// Fill the gaps: untimed tasks of the shown day go into free time, most urgent first, never past your day end.
+// Auto-fill schedule: untimed tasks of the shown day go into free time, most urgent first, never past your day end.
 function fillPlan(untimed, timed) {
   const dayStart = parseClock(state.dayStart) ?? 7 * 60, dayEnd = Math.min(parseClock(state.dayEnd) ?? 21 * 60, 24 * 60);
   const nowMin = NOW.getHours() * 60 + NOW.getMinutes();
@@ -1342,12 +1360,12 @@ function poolItem(parent, r, { day = null } = {}) {
   const m = meta(r.raw);
   const it = h("div", { class: `pln-pi${picked === r.key ? " is-picked" : ""}${suggestion?.keys?.includes(r.key) ? " is-suggested" : ""}`, title: "Drag onto the hours, or tap it and then tap an hour", ...(AREA_COLORS[r.area] ? { style: `--blk:${AREA_COLORS[r.area]}` } : {}) }, parent);
   h("span", { class: "pln-text" }, it, label(r.raw));
-  const cs = h("span", { class: "pln-chips" }, it);
-  h("span", { class: `pln-chip${m.est === null ? " is-guess" : ""}`, title: m.spread ? `This day's share of the task` : m.est === null ? `No estimate yet; planned as ${GUESS} minutes` : "Estimate" }, cs, m.spread ? fmtEst(m.share ?? GUESS) : m.est === null ? `~${GUESS}m` : fmtEst(m.est));
-  if (m.spread && day) h("span", { class: "pln-chip", title: `Spread over ${m.ndays} days` }, cs, `${daysUntil(day) - daysUntil(m.start0) + 1}/${m.ndays}`);
-  else if (!m.spread && !m.recur && spanDays(m.est) > 1) h("span", { class: "pln-chip is-soon", title: `${fmtEst(m.est)} is more than your ${state.capacity} hours a day: putting it on the hours spreads it over ${spanDays(m.est)} days, ${fmtEst(m.est / spanDays(m.est))} a day plus buffer` }, cs, `⇉ ${spanDays(m.est)} days`);
-  if (m.recur) h("span", { class: "pln-chip", title: "Repeating task" }, cs, "🔁");
-  if (m.due) { const dd = daysUntil(m.due); h("span", { class: `pln-chip${dd < 0 ? " is-due" : dd <= 2 ? " is-soon" : ""}` }, cs, dd < 0 ? "overdue" : dd === 0 ? "due today" : `due ${dd}d`); }
+  const cs = h("span", { class: "pln-chips" }, it), P = (key, el) => asProp(key, el, r);
+  P("est", h("span", { class: `pln-chip${m.est === null ? " is-guess" : ""}`, title: m.spread ? `This day's share of the task` : m.est === null ? `No duration yet; counted as ${GUESS} minutes` : "Duration" }, cs, m.spread ? fmtEst(m.share ?? GUESS) : m.est === null ? `~${GUESS}m` : fmtEst(m.est)));
+  if (m.spread && day) P("do", h("span", { class: "pln-chip", title: `Spread over ${m.ndays} days` }, cs, `${daysUntil(day) - daysUntil(m.start0) + 1}/${m.ndays}`));
+  else if (!m.spread && !m.recur && spanDays(m.est) > 1) P("est", h("span", { class: "pln-chip is-soon", title: `${fmtEst(m.est)} is more than your ${state.capacity} hours a day: putting it on the hours spreads it over ${spanDays(m.est)} days, ${fmtEst(m.est / spanDays(m.est))} a day plus buffer` }, cs, `⇉ ${spanDays(m.est)} days`));
+  if (m.recur) P("repeat", h("span", { class: "pln-chip", title: "Repeating task" }, cs, "🔁"));
+  if (m.due) { const dd = daysUntil(m.due); P("due", h("span", { class: `pln-chip${dd < 0 ? " is-due" : dd <= 2 ? " is-soon" : ""}`, title: `Due ${dayLabel(m.due)}` }, cs, dd < 0 ? "overdue" : dd === 0 ? "due today" : `due ${dd}d`)); }
   it.addEventListener("click", () => { if (suppressClick) return; picked = picked === r.key ? null : r.key; render(); });
   draggable(it, r, "pool");
   menuOn(it, r);
@@ -1414,11 +1432,11 @@ function hourGrid(parent, day, g0, g1, timed, { labels = true } = {}) {
     const el = h("div", { class: `pln-blk${m.event ? " is-event" : ""}${m.done ? " is-done" : ""}`, style: `top:${(b.s - g0) * PXM}px;height:${Math.max(18, (b.e - b.s) * PXM - 2)}px;left:calc(${b.lane * w}% + 2px);width:calc(${w}% - 4px)${areaStyle(b.r.area)}` }, grid);
     const top = h("div", {}, el);
     if (!m.event) { const cb = h("input", { type: "checkbox", class: "task-list-item-checkbox", style: "margin:0 4px 0 0;vertical-align:middle" }, top); cb.checked = m.done; cb.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); toggle(b.r); }); }
-    h("span", { class: "pln-bt" }, top, `${clock(b.s)} - ${clock(b.e)} `);
-    h("span", {}, top, label(b.r.raw));
+    asProp("time", h("span", { class: "pln-bt" }, top, `${clock(b.s)} - ${clock(b.e)}`), b.r);
+    h("span", {}, top, ` ${label(b.r.raw)}`);
     el.addEventListener("click", ev => { if (suppressClick || ev.target.closest("input, .pln-x, .pln-rs")) return; openAt(b.r); });
     if (m.event) { el.title = "Calendar event: re-import the calendar to change it"; continue; }
-    el.title = "Drag to move, drag the bottom edge to change the length, click to open";
+    el.title = "Drag to move, drag the bottom edge to make it longer or shorter, click to open";
     h("span", { class: "pln-x", title: "Remove the time (stays on this day)" }, el, "✕").addEventListener("click", ev => { ev.stopPropagation(); void unTime(b.r); });
     const rs = h("div", { class: "pln-rs" }, el);
     draggable(rs, b.r, "resize");
@@ -1453,12 +1471,12 @@ function timeline(root) {
 
   const tools = h("div", { class: "pln-bar", style: "margin:2px 0 8px" }, box);
   if (fits.length) {
-    const fb = h("button", { class: "pln-btn mod-cta", title: "Puts this day's tasks without a time into the free time, most urgent first" }, tools, `Fill the gaps (${fits.length})`);
+    const fb = h("button", { class: "pln-btn mod-cta", title: "Puts this day's tasks without a time into the free time, most urgent first" }, tools, `Auto-fill schedule (${fits.length})`);
     fb.addEventListener("click", () => void bulk(fits.map(p => p.r), `Put ${fits.length} task${fits.length === 1 ? "" : "s"} on the timeline of ${dayLabel(tlDay)}`, (line, r) => { const p = fits.find(x => x.r === r); return timeOn(line, tlDay, p.s, p.e); }));
   }
   const dp = h("button", { class: "pln-btn" }, tools, "Day Planner week ↗");
   dp.addEventListener("click", () => { if (!app.commands.executeCommandById("obsidian-day-planner:show-weekly-view")) notify("Turn on the Day Planner plugin for its week view."); });
-  h("span", { class: "pln-sub" }, tools, picked ? "Now tap an hour to put the chosen task there. Tap it again to cancel." : "Drag a task onto an hour (on a phone: press and hold, or tap it and then tap an hour). Drag a block to move it, its bottom edge to change its length, back to the list to remove its time, or onto a day above to move it there. Drag across empty hours to select a range and see what is in it.");
+  h("span", { class: "pln-sub" }, tools, picked ? "Now tap an hour to put the chosen task there. Tap it again to cancel." : "Drag a task onto an hour (on a phone: press and hold, or tap it and then tap an hour). Drag a block to move it, its bottom edge to make it longer or shorter, back to the list to remove its time, or onto a day above to move it there. Drag across empty hours to select a range and see what is in it.");
   if (noRoom.length) h("p", { class: "pln-sub", style: "color:var(--color-red);margin:0 0 6px" }, box, `${noRoom.length} task${noRoom.length === 1 ? " does" : "s do"} not fit before ${state.dayEnd}: drag ${noRoom.length === 1 ? "it" : "them"} onto another day in the week.`);
 
   selPanel(box, "above");
@@ -1468,7 +1486,7 @@ function timeline(root) {
   for (const r of untimed) poolItem(poolEl, r, { day: tlDay });
   const next = pool();
   h("h5", {}, poolEl, `Next steps (${next.length})`);
-  if (!next.length) h("div", { class: "pln-sub" }, poolEl, "No unplanned next steps.");
+  if (!next.length) h("div", { class: "pln-sub" }, poolEl, "No unscheduled next steps.");
   for (const r of next) poolItem(poolEl, r);
 
   const gs = h("div", { class: "pln-gs" }, wrap);
@@ -1507,31 +1525,31 @@ function weekView(box, hd) {
   const dp = h("button", { class: "pln-btn" }, tools, "Day Planner week ↗");
   dp.addEventListener("click", () => { if (!app.commands.executeCommandById("obsidian-day-planner:show-weekly-view")) notify("Turn on the Day Planner plugin for its week view."); });
   h("span", { class: "pln-sub" }, tools, picked ? "Now tap an hour in any day to put the chosen task there. Tap it again to cancel."
-    : "Drag a next step onto a day and an hour (on a phone: press and hold, or tap it and then tap an hour). A day's tasks without a time wait in the row under its date; drag them into the hours. Drag a block to another day or hour, its bottom edge to change its length, onto a day's row to take its time off, or back to the list. Tap a date to open that day. Drag across empty hours, over several days if you like, to select a range and see what is in it.");
+    : "Drag a next step onto a day and an hour (on a phone: press and hold, or tap it and then tap an hour). A day's tasks without a time wait in the row under its date; drag them into the hours. Drag a block to another day or hour, its bottom edge to make it longer or shorter, onto a day's row to take its time off, or back to the list. Tap a date to open that day. Drag across empty hours, over several days if you like, to select a range and see what is in it.");
 
   // the answer first: how full these days are, and which day is over
   const loads = days.map(d => { const own = dayLoad(d).all; return { d, own, m: withBuffer(own) }; });
   const total = loads.reduce((t, x) => t + x.own, 0), over = loads.filter(x => x.m > capMin(x.d));
-  h("p", { class: "pln-answer" }, box, `${plusBuffer(total)} planned of ${fmtEst(days.reduce((t, d) => t + capMin(d), 0))} ${IDEAL_ON ? "of task time in your Ideal Week" : ""} on these ${n} days.${over.length ? ` Over: ${over.map(x => `${short(x.d)} by ${fmtEst(x.m - capMin(x.d))}`).join(", ")}.` : " Every day fits."}`.replace("  on", " on"));
+  h("p", { class: "pln-answer" }, box, `${plusBuffer(total)} scheduled of ${fmtEst(days.reduce((t, d) => t + capMin(d), 0))} ${IDEAL_ON ? "of task time in your Ideal Week" : ""} on these ${n} days.${over.length ? ` Over: ${over.map(x => `${short(x.d)} by ${fmtEst(x.m - capMin(x.d))}`).join(", ")}.` : " Every day fits."}`.replace("  on", " on"));
   selPanel(box, "above");
   const wrap = h("div", { class: `pln-wkw${stacked ? " is-narrow" : ""}` }, box);
   const poolEl = h("div", { class: "pln-pool" }, wrap);
   const next = pool();
   h("h5", {}, poolEl, `Next steps (${next.length})`);
-  if (!next.length) h("div", { class: "pln-sub" }, poolEl, "No unplanned next steps.");
+  if (!next.length) h("div", { class: "pln-sub" }, poolEl, "No unscheduled next steps.");
   for (const r of next) poolItem(poolEl, r);
 
   const strip = narrow ? h("div", { class: "pln-cal-strip" }, wrap) : wrap;
   const cal = h("div", { class: `pln-cal${narrow ? " is-strip" : ""}`, style: `--n:${n}` }, strip);
   const head = h("div", { class: "pln-cal-row" }, cal); h("div", {}, head);
-  const lanes = h("div", { class: "pln-cal-row" }, cal); h("div", { class: "pln-cal-gut", title: "Planned for the day, no time yet" }, lanes, "no time");
+  const lanes = h("div", { class: "pln-cal-row" }, cal); h("div", { class: "pln-cal-gut", title: "Scheduled for the day, no time yet" }, lanes, "no time");
   for (const day of days) {
     const cap = capMin(day);
     const open = tasksOn(day).filter(r => !meta(r.raw).done);
     const L = dayLoad(day), planned = withBuffer(L.all);
     const dh = h("div", { class: `pln-cal-dh${day === TODAY ? " is-today" : ""}${day < TODAY ? " is-past" : ""}`, title: "Open this day in the day view" }, head);
     h("div", {}, dh, day === TODAY ? `Today ${short(day).split(" ")[1]}` : short(day));
-    const capEl = h("div", { class: `pln-cap${planned > cap ? (day > TODAY ? " is-full" : " is-over") : planned > cap * 0.85 ? " is-full" : ""}`, title: "Planned time with buffer, against your hours per day" }, dh);
+    const capEl = h("div", { class: `pln-cap${planned > cap ? (day > TODAY ? " is-full" : " is-over") : planned > cap * 0.85 ? " is-full" : ""}`, title: "Scheduled time with buffer, against your hours per day" }, dh);
     h("div", { style: `width:${cap ? Math.min(100, (100 * planned) / cap) : 0}%` }, capEl);
     h("div", { class: "pln-sub" }, dh, loadText(L, cap));
     dh.addEventListener("click", () => { tlDay = day; state.tlMode = "day"; save(); render(); });
@@ -1539,7 +1557,7 @@ function weekView(box, hd) {
     birthdayMarks(lane, day);
     for (const r of untimedOn(day)) poolItem(lane, r, { day });
     for (const r of ALL.filter(r => { const m = meta(r.raw); return m.due === day && !m.done && !onDate(m, day); })) {
-      const dl = h("div", { class: "pln-due", title: "Deadline on this day (not planned for it)" }, lane, `⚑ ${label(r.raw)}`);
+      const dl = h("div", { class: "pln-due", title: "Deadline on this day, not scheduled for it" }, lane, `⚑ ${label(r.raw)}`);
       dl.addEventListener("click", () => openAt(r));
     }
     projectDueMarks(lane, day, true);
@@ -1580,12 +1598,12 @@ function item(parent, r, { day, showSched } = {}) {
   menuOn(row, r);
   if (m.done) return;
   const acts = h("span", { class: "pln-acts" }, row);
-  if (!m.event) h("span", { title: "Edit task: dates, priority, length, price… (or right-click the task)" }, acts, "✎").addEventListener("click", () => edit(r));
+  if (!m.event) h("span", { title: "Edit task: its text and everything else (or right-click the task)" }, acts, "✎").addEventListener("click", () => edit(r));
   if (m.recur) return; // the Tasks plugin owns a repeating task's dates
   if (!m.spread && m.sched && spanDays(m.est) > 1) h("span", { title: `Longer than your ${state.capacity} hours a day: spread it over ${spanDays(m.est)} days from ${dayLabel(m.sched)}` }, acts, "⇉").addEventListener("click", () => schedule(r, m.sched));
   h("span", { title: m.spread ? "All its days one day earlier" : "Day earlier" }, acts, "‹").addEventListener("click", () => shift(r, -1));
   h("span", { title: m.spread ? "All its days one day later" : "Day later" }, acts, "›").addEventListener("click", () => shift(r, 1));
-  h("span", { title: "Take off the plan" }, acts, "✕").addEventListener("click", () => schedule(r, null));
+  h("span", { title: "Unschedule" }, acts, "✕").addEventListener("click", () => schedule(r, null));
 }
 
 render();
